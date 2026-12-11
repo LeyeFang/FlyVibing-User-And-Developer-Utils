@@ -841,13 +841,184 @@ def cmd_setup(ns) -> int:
     return 0
 
 
+_RELOAD_SKIP_DIRS = frozenset({
+    "__pycache__", ".git", "env", "site-packages", "node_modules",
+    "dist", "output", ".mypy_cache", ".pytest_cache", ".ruff_cache",
+})
+
+
+def _is_reload_skip_dir(name: str) -> bool:
+    """扫描扩展源码用于热重载监听时跳过的目录名。"""
+    if not name:
+        return True
+    low = name.lower()
+    return name in _RELOAD_SKIP_DIRS or low.startswith((".venv", "venv"))
+
+
+def snapshot_extension_files(ext_dir: str | Path) -> dict[str, tuple[int, int]]:
+    """记录扩展目录下所有 `.py` 与 `extension.json` 的 `(mtime_ns, size)` 快照。"""
+    root = Path(ext_dir)
+    if not root.is_dir():
+        return {}
+    snap: dict[str, tuple[int, int]] = {}
+    for cur, dirs, files in os.walk(str(root)):
+        dirs[:] = [d for d in sorted(dirs) if not _is_reload_skip_dir(d)]
+        for fn in sorted(files):
+            if fn != "extension.json" and not fn.endswith(".py"):
+                continue
+            full = os.path.join(cur, fn)
+            try:
+                st = os.stat(full)
+            except OSError:
+                continue
+            rel = os.path.relpath(full, str(root)).replace("\\", "/")
+            snap[rel] = (int(st.st_mtime_ns), int(st.st_size))
+    return snap
+
+
+def detect_file_changes(
+    prev: dict[str, tuple[int, int]],
+    curr: dict[str, tuple[int, int]],
+) -> list[str]:
+    """比较前后两次快照，返回新增/修改/删除的相对路径排序列表。"""
+    return [k for k in sorted(set(prev) | set(curr)) if prev.get(k) != curr.get(k)]
+
+
+def run_extension_review(ext_dir: str | Path) -> dict:
+    """运行静态扩展审查器 `review_extension`（包未安装时返回 available=False）。"""
+    try:
+        from flyvibing_extension_kit import review_extension as rev_mod
+    except ImportError:
+        kit_src = Path(__file__).resolve().parents[3] / "extension-kit" / "src"
+        if kit_src.is_dir() and str(kit_src) not in sys.path:
+            sys.path.insert(0, str(kit_src))
+        try:
+            from flyvibing_extension_kit import review_extension as rev_mod
+        except ImportError:
+            return {
+                "available": False, "ok": True, "passes": 0,
+                "warns": 0, "fails": 0, "errors": [],
+            }
+    rep = rev_mod.review_extension(str(ext_dir))
+    return {
+        "available": True,
+        "ok": rep.fails == 0,
+        "passes": rep.passes,
+        "warns": rep.warns,
+        "fails": rep.fails,
+        "errors": [ln.strip() for ln in rep.lines if "[FAIL]" in ln],
+    }
+
+
+def _resolve_extension_dir(ext_id: str) -> str | None:
+    """向运行中编辑器查询扩展根目录。"""
+    res = _send_checked("extension.list", {})
+    if "error" in res:
+        return None
+    for item in res.get("extensions") or []:
+        if isinstance(item, dict) and str(item.get("id") or "") == ext_id:
+            d = str(item.get("dir") or "").strip()
+            return d or None
+    return None
+
+
+def run_reload_once(
+    ext_id: str,
+    *,
+    ext_dir: str | None = None,
+    force: bool = False,
+    review: bool = False,
+    sender=None,
+) -> tuple[int, dict]:
+    """执行一次可选静态审查 + `extension.reload`；返回 `(exit_code, payload)`。"""
+    rev: dict | None = None
+    if review and ext_dir:
+        rev = run_extension_review(ext_dir)
+        if rev.get("available") and not rev.get("ok") and not force:
+            return 1, {
+                "ok": False,
+                "error": "review_failed",
+                "id": ext_id,
+                "review": rev,
+            }
+    send = sender or _send_checked
+    res = send("extension.reload", {"id": ext_id, "force": bool(force)})
+    payload = dict(res) if isinstance(res, dict) else {"raw": res}
+    if rev is not None:
+        payload["review"] = rev
+    if "error" in payload and not payload.get("reloaded"):
+        payload.setdefault("ok", False)
+        return 1, payload
+    reloaded = bool(payload.get("reloaded", False))
+    payload.setdefault("ok", reloaded)
+    return (0 if reloaded else 1), payload
+
+
+def cmd_reload(ns) -> int:
+    ext_id = str(ns.id or "").strip()
+    if not ext_id:
+        return _fail("id is required", 2, error="bad_args")
+    review = False if ns.no_review else bool(ns.review or ns.watch)
+    ext_dir = os.path.abspath(ns.dir) if ns.dir else None
+    if ext_dir is None and (review or ns.watch):
+        ext_dir = _resolve_extension_dir(ext_id)
+
+    if not ns.watch:
+        if review and (not ext_dir or not os.path.isdir(ext_dir)):
+            return _fail(
+                f"extension dir not found for {ext_id!r} (pass --dir or ensure editor is running)",
+                2, error="bad_args", id=ext_id,
+            )
+        rc, payload = run_reload_once(
+            ext_id, ext_dir=ext_dir, force=bool(ns.force), review=review,
+        )
+        _out(payload)
+        return rc
+
+    if not ext_dir or not os.path.isdir(ext_dir):
+        return _fail(
+            f"extension dir not found for watch mode ({ext_id!r}; pass --dir)",
+            2, error="bad_args", id=ext_id,
+        )
+
+    interval = max(0.1, float(ns.interval or 0.5))
+    prev = snapshot_extension_files(ext_dir)
+    sys.stderr.write(
+        f"[reload-watch] watching '{ext_id}' at {ext_dir} "
+        f"(interval={interval:.2f}s, review={'on' if review else 'off'}; Ctrl+C to stop)\n"
+    )
+    sys.stderr.flush()
+    try:
+        while True:
+            time.sleep(interval)
+            curr = snapshot_extension_files(ext_dir)
+            changed = detect_file_changes(prev, curr)
+            if not changed:
+                continue
+            time.sleep(0.15)
+            curr = snapshot_extension_files(ext_dir)
+            changed = detect_file_changes(prev, curr)
+            prev = curr
+            rc, payload = run_reload_once(
+                ext_id, ext_dir=ext_dir, force=bool(ns.force), review=review,
+            )
+            payload["changed_files"] = changed
+            _out(payload)
+            sys.stdout.flush()
+            status = payload.get("status") or ("ok" if rc == 0 else "failed")
+            sys.stderr.write(f"[reload-watch] {ext_id}: {status} ({', '.join(changed[:4])})\n")
+            sys.stderr.flush()
+    except KeyboardInterrupt:
+        return 0
+
+
 # ── 入口 ──
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="engine-editor-cli",
-        description="MyGameEngine 编辑器实时控制 CLI（需编辑器运行中; 默认 127.0.0.1:8977）",
+        description="FlyVibingEngine 编辑器实时控制 CLI（需编辑器运行中; 默认 127.0.0.1:8977）",
         epilog=("退出码: 0 = 成功；1 = op/连接失败；2 = 用法错误（未知 op / 参数解析失败）。"
                 '脚本请判退出码，不要 grep 输出；stdout 是 JSON（失败也有 {"ok": false, ...}），'
                 "stderr 只有人读提示，可以丢弃（2>$null）。"),
@@ -976,6 +1147,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--all", action="store_true", help="连空闲端口一起列（默认只看被占/预占）")
     p.add_argument("--timeout", type=float, default=0.08, help="单端口探测超时秒数")
     p.set_defaults(func=cmd_ports)
+
+    p = sub.add_parser("reload", help="单扩展热重载（支持 --watch 文件监听 + review_extension 预检）")
+    p.add_argument("id", help="扩展 id（如 virtual / my_ext）")
+    p.add_argument("--dir", default=None, help="扩展目录路径（省略时在 --review/--watch 下从运行中编辑器查询）")
+    p.add_argument("--force", action="store_true", help="跳过 manifest reload.allow=false 与原生模块告警（PIE 运行仍拒绝）")
+    p.add_argument("--review", action="store_true", help="重载前先运行静态审查 review_extension")
+    p.add_argument("--no-review", dest="no_review", action="store_true", help="跳过自动静态审查（含 --watch 模式）")
+    p.add_argument("--watch", action="store_true", help="监听 .py / extension.json 变更并自动审查 + 热重载")
+    p.add_argument("--interval", type=float, default=0.5, help="--watch 轮询间隔秒数（默认 0.5）")
+    p.set_defaults(func=cmd_reload)
 
     return parser
 

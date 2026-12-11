@@ -31,7 +31,9 @@
         （extdev protocol §11.2；规范实现在 Application/Core/Extension/
         ExtensionRuntimeDeps.py，本处是镜像 — 两边对拍见 test_extension_python_contract）
     M9  manifest `device_aliases` 能力声明合法（模块文件存在；核心按声明发现）
+    M10 manifest `reload` 热重载策略合法（布尔或 {allow, reason}）
     C12 不自备解释器: 不写死绝对 python 路径、不 Popen(sys.executable)（用 ctx.python.spawn）
+    C13 不使用裸 threading.Thread( 创建后台线程（WARN；建议改用 ctx.threads 便于卸载与热重载回收）
     C11 不触碰宿主全局 imgui 状态（create/destroy_context、set_ini_filename、io/style 赋值 —
         含 get_io()/get_style() 链式与别名写法）
 
@@ -297,6 +299,7 @@ def review_extension(ext_dir: str) -> Report:
 
     _review_python_manifest(rep, manifest)
     _review_device_aliases(rep, manifest, ext_dir)
+    _review_reload_manifest(rep, manifest)
 
     if str(manifest.get("description", "")).strip():
         rep.ok("M6", "description 非空")
@@ -419,6 +422,7 @@ def review_extension(ext_dir: str) -> Report:
             rep.ok("C11", "无全局 imgui 状态写入")
 
     _review_python_code(rep, ext_dir)
+    _review_thread_discipline(rep, ext_dir)
     _review_files(rep, ext_dir)
     return rep
 
@@ -591,6 +595,34 @@ def _review_device_aliases(rep: Report, manifest: dict, ext_dir: str) -> None:
         rep.ok("M9", f"device_aliases module={module}" + (f" dir={rel}" if rel else ""))
 
 
+def _review_reload_manifest(rep: Report, manifest: dict) -> None:
+    """M10 — manifest `reload` 热重载策略合法（bool 或 {"allow": bool, "reason": str}）。"""
+    raw = manifest.get("reload")
+    if raw is None:
+        rep.ok("M10", "reload 默认允许（可通过 reload.allow=false 显式关闭）")
+        return
+    if isinstance(raw, bool):
+        rep.ok("M10", f"reload={raw}")
+        return
+    if not isinstance(raw, dict):
+        rep.fail("M10", "reload 必须是布尔值或对象（{\"allow\": bool, \"reason\": str}）")
+        return
+    unknown = sorted(set(raw) - {"allow", "reason"})
+    problems: list[str] = []
+    if unknown:
+        problems.append(f"未知键 {unknown}（允许 allow / reason）")
+    allow = raw.get("allow")
+    if allow is not None and not isinstance(allow, bool):
+        problems.append("reload.allow 必须是 true/false")
+    reason = raw.get("reason")
+    if reason is not None and not isinstance(reason, str):
+        problems.append("reload.reason 必须是字符串")
+    if problems:
+        rep.fail("M10", "reload 声明有问题: " + "; ".join(problems))
+    else:
+        rep.ok("M10", f"reload allow={raw.get('allow', True)}")
+
+
 #: 扫描 python 源时**不进入**的目录名。
 #: 虚拟环境（`.venv` / `.venv-gtec` / `venv` / `env`）与依赖目录（`site-packages` /
 #: `node_modules`）里是第三方代码 —— 它们的写死路径/自备解释器与扩展作者无关，
@@ -656,6 +688,44 @@ def _review_python_code(rep: Report, ext_dir: str) -> None:
                         "改用 ctx.python.spawn）: " + "; ".join(spawns[:3]))
     else:
         rep.ok("C12", "未自备解释器（用 ctx.python 协议）")
+
+
+def _review_thread_discipline(rep: Report, ext_dir: str) -> None:
+    """C13 — 检查裸 threading.Thread( 创建（建议改用 ctx.threads 以便卸载/热重载回收）。"""
+    bare_threads: list[str] = []
+    for path in _scan_py_files(ext_dir):
+        rel = os.path.relpath(path, ext_dir)
+        try:
+            with open(path, encoding="utf-8", errors="replace") as fh:
+                src = fh.read()
+            tree = ast.parse(src)
+        except (OSError, SyntaxError):
+            continue
+        imported_thread = False
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.module == "threading":
+                if any(alias.name == "Thread" for alias in node.names):
+                    imported_thread = True
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            fn = node.func
+            hit = False
+            if isinstance(fn, ast.Attribute) and fn.attr == "Thread":
+                if isinstance(fn.value, ast.Name) and fn.value.id == "threading":
+                    hit = True
+            elif imported_thread and isinstance(fn, ast.Name) and fn.id == "Thread":
+                hit = True
+            if hit:
+                bare_threads.append(f"{rel}:{getattr(node, 'lineno', 0)}")
+    if bare_threads:
+        rep.warn(
+            "C13",
+            "检测到裸 Thread( 创建（建议改用 ctx.threads.spawn_io()/submit()，"
+            "确保卸载/热重载自动回收）: " + "; ".join(bare_threads[:3]),
+        )
+    else:
+        rep.ok("C13", "未使用裸 Thread(（线程由 ctx.threads 托管或无后台线程）")
 
 
 def _review_files(rep: Report, ext_dir: str) -> None:

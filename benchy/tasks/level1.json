@@ -1,0 +1,110 @@
+[
+  {
+    "id": "l1-entities",
+    "level": 1,
+    "fixture": "lab.scene",
+    "capabilities": ["scene.entities"],
+    "prompt": "列出 lab.scene 的实体，确认 Cross 和 row 的父子关系。",
+    "oracle": [
+      {"id": "entities", "argv": ["entities", "{scene}"]}
+    ],
+    "verify": [],
+    "checks": [
+      {"result": "entities", "type": "json_eq", "path": "total", "value": 2},
+      {"result": "entities", "type": "json_len", "path": "entities", "value": 2},
+      {"result": "entities", "type": "json_any_match", "path": "entities", "match": {"name": "Cross"}},
+      {"result": "entities", "type": "json_any_match", "path": "entities", "match": {"name": "row", "parent_id": 1}}
+    ],
+    "acp_checks": [
+      {"type": "scene_unchanged"},
+      {"type": "answer_contains_all", "groups": [["Cross"], ["row"], ["父", "parent", "子", "child", "parent_id"]]}
+    ],
+    "budget": {"calls": 2, "stdout_bytes": 30000, "seconds": 15}
+  },
+  {
+    "id": "l1-find-constant",
+    "level": 1,
+    "fixture": "lab.scene",
+    "capabilities": ["graph.find"],
+    "prompt": "找出所有 Constant 节点，说明 @one 的当前值。",
+    "oracle": [
+      {"id": "find", "argv": ["find", "--scene", "{scene}", "--type", "Constant"]}
+    ],
+    "verify": [],
+    "checks": [
+      {"result": "find", "type": "json_len", "path": "matches", "value": 2},
+      {"result": "find", "type": "json_any_match", "path": "matches",
+       "match": {"alias": "one", "props.value": 1.0}}
+    ],
+    "acp_checks": [
+      {"type": "scene_unchanged"},
+      {"type": "answer_contains_all", "groups": [["@one", "one", "204"], ["1.0", "1"]]}
+    ],
+    "budget": {"calls": 2, "stdout_bytes": 30000, "seconds": 15}
+  },
+  {
+    "id": "l1-flow-start",
+    "level": 1,
+    "fixture": "lab.scene",
+    "capabilities": ["graph.flow"],
+    "prompt": "静态分析 OnGameStart 的执行链，确认它会生成实体。",
+    "oracle": [
+      {"id": "flow", "argv": ["flow", "--scene", "{scene}", "--event", "OnGameStart", "--json"]}
+    ],
+    "verify": [],
+    "checks": [
+      {"result": "flow", "type": "json_eq", "path": "start.type", "value": "OnGameStart"},
+      {"result": "flow", "type": "json_eq", "path": "summary.cycles", "value": 0},
+      {"result": "flow", "type": "stdout_contains", "values": ["EntitySpawn"]}
+    ],
+    "acp_checks": [
+      {"type": "scene_unchanged"},
+      {"type": "answer_contains_all", "groups": [["OnGameStart"], ["EntitySpawn"]]}
+    ],
+    "budget": {"calls": 2, "stdout_bytes": 30000, "seconds": 15}
+  },
+  {
+    "id": "l1-query-upstream",
+    "level": 1,
+    "fixture": "lab.scene",
+    "capabilities": ["graph.query"],
+    "prompt": "从 @bump 沿数据边向上查，找出驱动它 Value 输入的常量。",
+    "oracle": [
+      {"id": "query", "argv": ["query", "--scene", "{scene}", "--from", "@bump",
+                                "--direction", "up", "--edges", "data", "--depth", "2"]}
+    ],
+    "verify": [],
+    "checks": [
+      {"result": "query", "type": "json_any_match", "path": "nodes", "match": {"ref": "@one"}},
+      {"result": "query", "type": "json_any_match", "path": "edges",
+       "match": {"from.ref": "@one", "to.ref": "@bump"}}
+    ],
+    "acp_checks": [
+      {"type": "scene_unchanged"},
+      {"type": "answer_contains_all", "groups": [["@one", "one", "204"], ["1.0", "1"]]}
+    ],
+    "budget": {"calls": 2, "stdout_bytes": 30000, "seconds": 15}
+  },
+  {
+    "id": "l1-groups-and-hash",
+    "level": 1,
+    "fixture": "lab.scene",
+    "capabilities": ["graph.groups", "graph.hash"],
+    "prompt": "列出内置神经范式组模板（确认含 cue_window 与 mi_select），并查询 lab.scene 当前的 graph_hash。",
+    "oracle": [
+      {"id": "groups", "argv": ["groups"]},
+      {"id": "query", "argv": ["query", "--scene", "{scene}", "--from", "@start", "--depth", "1"]}
+    ],
+    "verify": [],
+    "checks": [
+      {"result": "groups", "type": "json_exists", "path": "templates.cue_window"},
+      {"result": "groups", "type": "json_exists", "path": "templates.mi_select"},
+      {"result": "query", "type": "json_exists", "path": "graph_hash", "contains": "sha1:"}
+    ],
+    "acp_checks": [
+      {"type": "scene_unchanged"},
+      {"type": "answer_contains_all", "groups": [["cue_window"], ["mi_select"], ["sha1:"]]}
+    ],
+    "budget": {"calls": 3, "stdout_bytes": 20000, "seconds": 15}
+  }
+]

@@ -17,7 +17,7 @@
 | `BCIAlgorithm/Jobs.py` | SyncJob — 同步等待式训练任务（线程 + 锁槽） |
 | `Core/NodeGraph/node_types/{epoch,bci_algorithm}.py` | 节点类型（pins / props 文档） |
 | `Application/Functions/BCIAlgorithm/{evaluator,evaluator_epoch}.py` | 求值器（键规则 / 干跑 / 训练阻塞语义；2026-10-21 从核心迁入扩展） |
-| 测试 | `Test/Application/Functions/test_{epoch_dataset,bci_algorithm,bci_empty_data}.py` |
+| 测试 | `Test/Application/Functions/test_{epoch_dataset,bci_algorithm}.py`（`test_bci_empty_data.py` 已归档，待迁入扩展自测） |
 
 ## 2. 数据模型（EpochDataset — 神经工程学口径）
 
@@ -66,7 +66,7 @@
 
 ## 6. 空采验证（Stage ④, 2026-10-03 实测）
 
-方法见 `test_bci_empty_data.py`; 结果:
+方法见历史归档用例 `test_bci_empty_data.py`（当前已归档，待迁入扩展自测）; 结果:
 
 | 实验 | 数据 | 结果 | 解读 |
 |---|---|---|---|
@@ -83,5 +83,5 @@
 ```powershell
 .venv-py314t\Scripts\python.exe Test/Application/Functions/test_epoch_dataset.py   # 28
 .venv-py314t\Scripts\python.exe Test/Application/Functions/test_bci_algorithm.py   # 35
-.venv-py314t\Scripts\python.exe Test/Application/Functions/test_bci_empty_data.py  # 11 (空采验证)
+# test_bci_empty_data.py (11, 空采验证) 已归档，待迁入扩展自测（见 product_todo.md §2）
 ```

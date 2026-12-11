@@ -3,7 +3,7 @@ name: node-graph
 description: "构建/修改 .scene 里的实验节点图（离线通道 — 不需要引擎运行）: 按节读规则、实验 spec→节点图（build_graph）、注入 .scene（apply）、离线校验（node_graph_validator，与在线同一实现）。★ 节点图是场景可运行的必要条件：编辑器实体只是模板，不建图则 PIE/成品内什么都不渲染。Use when the user asks to generate or edit experiment node graphs from a spec, wire trials/cues/triggers, or apply a graph JSON into a scene file. 实时编辑/截图请用 engine-editor skill。通道: python -m flyvibing_node_editor.cli（终端首选）或 node-graph-editor MCP（get_rules/get_scene_entities/build_graph/apply_graph）。"
 ---
 
-# Node Graph 离线构建（MyGameEngine）
+# Node Graph 离线构建（FlyVibingEngine）
 
 从**实验描述 spec** 生成节点图并写入 `.scene`；或按节查阅节点参考。与引擎运行状态无关。
 （引擎运行时的实时编辑/校验/截图 → 用 `engine-editor` skill。）

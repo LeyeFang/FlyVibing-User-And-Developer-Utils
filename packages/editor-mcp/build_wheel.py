@@ -27,10 +27,19 @@ DIST_NAME = "engine_editor_mcp"
 
 
 def _version() -> str:
-    with open(os.path.join(SRC, "__init__.py"), encoding="utf-8") as fh:
-        match = re.search(r'__version__\s*=\s*"([^"]+)"', fh.read())
+    pyproject = os.path.join(PKG_DIR, "pyproject.toml")
+    with open(pyproject, encoding="utf-8") as fh:
+        raw = fh.read()
+    try:
+        import tomllib
+        ver = tomllib.loads(raw).get("project", {}).get("version")
+        if isinstance(ver, str) and ver.strip():
+            return ver.strip()
+    except Exception:
+        pass
+    match = re.search(r'(?m)^version\s*=\s*"([^"]+)"', raw)
     if not match:
-        raise SystemExit("version not found in src/engine_editor_mcp/__init__.py")
+        raise SystemExit("version not found in pyproject.toml")
     return match.group(1)
 
 
@@ -52,7 +61,7 @@ def main() -> None:
         "Metadata-Version: 2.1\n"
         f"Name: {NAME}\n"
         f"Version: {version}\n"
-        "Summary: MyGameEngine Editor Live MCP — standalone stdio bridge to a running engine editor\n"
+        "Summary: FlyVibingEngine Editor Live MCP — standalone stdio bridge to a running engine editor\n"
         "License: MIT\n"
         "Requires-Python: >=3.10\n"
         "Requires-Dist: mcp==1.10.1\n"

@@ -21,7 +21,7 @@
 |---|---|---|
 | `sigproc` | `Application/Functions/SignalProcess/` | skeleton（可装载样例） |
 | `bci` | `Application/Functions/BCIAlgorithm/` | partial（内核算已实现, 待迁移） |
-| `device` | `Application/Functions/SerialParallelDevice/` | v0.2.0（设备 IO + 事件流监视面板, 见 §7） |
+| `device` | `Application/Functions/SerialParallelDevice/` | v0.7.0（设备 IO + Device Manager + 监视面板 + 台账自持, 见 §7） |
 | `virtual` | `Application/Functions/VirtualDevice/` | v0.1.0（**波形监视面板范例**: watch/record + 显示滤波 + `ext.virtual.*` 九件套, 见 §7） |
 
 ## 2. 快速上手（最小扩展）
@@ -111,8 +111,8 @@ engine-editor-cli call ext.mything.info                # 扩展 op 直接可调�
 
 1. **开发期用 junction 挂载**，不要复制粘贴 —— 复制会产生两份分叉：
    ```powershell
-   New-Item -ItemType Junction -Path "C:\WorkSpace\FLY\FlyVibing-Engine\Application\Functions\missssep" `
-            -Target  "C:\WorkSpace\FLY\Phase-Encoded-SSSEP-MI-FlyVibing-Extension\missssep"
+   New-Item -ItemType Junction -Path "<EngineRoot>\Application\Functions\missssep" `
+            -Target  "<ExtRepo>\missssep"
    ```
 2. **迁移到发布形态**时把目录实体拷进 `Application/Functions/`，并在
    `official_extensions.json` 中登记（不登记 = 不进安装包；`export:false` 只影响**游戏导出**，
@@ -217,19 +217,33 @@ engine-editor-cli call ext.mything.info                # 扩展 op 直接可调�
 ```
 enable:  构造实例 → on_load(ctx) → on_enable()
 disable: on_disable() → on_unload() → 自动注销该扩展全部 ext.<id>.* ops
+reload:  前置安全检查 → on_disable() → on_unload() → 清理 threads/docs/ops/nodes/examples/widgets/sys.modules
+         → 重读 manifest & node_pack → on_load(ctx) → on_enable() → 恢复面板可见态与画布重绑
 rescan:  已装载者全部 unload 后重新扫描（Settings ▸ Extensions ▸ Rescan）
 关闭:    ExtensionManager.unload_all()（不改变持久化启用状态）
 ```
 
-> `builtin` 扩展（allowlist 内，随引擎/安装包分发）没有 `disable` 这一支 —— `disable` 直接抛错（§3.3）。
-> `local`（Functions 下的非白名单夹具）与 `user` 扩展可以正常停用。
+> `builtin` 扩展（allowlist 内，随引擎/安装包分发）没有 `disable` 这一支 —— `disable` 直接抛错（§3.3）；但内置扩展**支持 `reload`**（单窗口迭代开发用）。
+> `local`（Functions 下的非白名单夹具）与 `user` 扩展可以正常停用与热重载。
 
 约定：
 1. `on_load` 只做**注册类**工作（ops/窗口/节点）; 重初始化放 `on_enable`。
-2. 任何一步抛异常 → 该扩展 `broken`（引擎不受影响）; 修复后 `Rescan` 重试。
+2. 任何一步抛异常 → 该扩展 `broken`（引擎不受影响）; 修复后 `Rescan` 或 `Reload` 重试。
 3. **禁止 monkey-patch 引擎/编辑器类**（运行时 `setattr` 核心类）; 需要在既有行为上挂钩时,
    走架构 Hook 点（`extension_protocol.md` §3.1）并向引擎侧提需求 — 缝外侵入=违规。
-4. 卸载必须无残留: 自建线程/句柄在 `on_disable`/`on_unload` 里停干净（M2 起 `ctx.threads` 代管）。
+4. 卸载必须无残留: 后台线程一律经 `ctx.threads.spawn_io()` / `submit()` 注册（Phase A 已落地），严禁在 `Application/Functions/**` 使用裸 `threading.Thread(`。
+
+### 5.1 热重载安全边界（单窗口迭代开发，§6.4）
+
+单窗口热重载服务于**短周期、低风险的扩展代码迭代**，提供四层一致入口：
+Settings ▸ Extensions 的 `Reload` 按钮、`ExtensionManager.reload(ext_id)`、Live op `extension.reload` 与外部 CLI `engine-editor-cli reload <id> [--watch]`。
+
+| 分类 | 内容 | 行为 / 要求 |
+|---|---|---|
+| ✅ **允许安全热重载** | `extension.py` 与同目录纯 Python 子模块、UI 绘制与面板逻辑、ops handler、`node_pack.py` 节点/求值器/约束/文档、自持 `node_widgets.py`、manifest 摘要/`docs` 与 `Examples/` | 自动清理 `sys.modules` / pack / widget 并重载，保留既有面板可见态与画布节点重绑 |
+| ⛔ **必须拒绝（安全门禁）** | ① **PIE 仿真运行或暂停中**；<br>② 已停用（disabled）扩展；<br>③ manifest 显式声明 `"reload": {"allow": false, "reason": "..."}`（除非 `force=true`）；<br>④ 已装载 `.pyd` / `.so` / `.dll` 原生扩展模块（除非 `force=true` 仅做警示放行） | PIE 运行期间**即使传 `force=true` 也拒绝**；其余返回清晰错误原因并提示先停 PIE 或整进程重启 |
+| ⚠️ **需整进程重启的边界** | ① 持有未退出线程（超期标 `orphan`）或 `scope="process"` 硬件长连接线程；<br>② 原生 DLL / C 扩展二进制变更；<br>③ 写入跨扩展全局单例或被其它模块直接 `from ... import` 持久持有的对象 | 回执 `warnings` / `orphaned_threads` 明示风险；不崩溃编辑器，提示开发期整进程重启 |
+| 🛡️ **零泄漏契约** | `on_disable` / `on_unload` 释放自持句柄；并发统一走 `ctx.threads`；静态审查 `review_extension.py` 查 `M10`（`reload` 声明）与 `C13`（裸 `Thread(` 告警） | 连续多次重载无 ops / UI 面板 / `node_pack` / `node_widgets` / `examples` 重复注册；`--watch` 默认先审后重载 |
 
 ## 6. ctx 能力总表（M0 实装 vs 规划）
 
@@ -241,9 +255,12 @@ rescan:  已装载者全部 unload 后重新扫描（Settings ▸ Extensions ▸
 | `ctx.ui.register_window(name, draw_fn, visible=False, flags=None, close_policy="hide", show_on_enable=True, first_pos=None, first_size=None)` | ✅ M1 (2026-10-11; 参数扩展 2026-10-30) | 注册独立窗口（唯一入口 `ExtensionUI`；重名冲突/异常隔离/purge/窗口生命周期完备性 见 §7；默认不抢焦点）。`show_on_enable=False` = **按需窗口**（enable 时 `show_all` 不弹它，用 `ctx.ui.show_window(name)` 或 View 菜单打开）；`first_pos`/`first_size` = 首次出现位置/尺寸（`Cond_.first_use_ever`，附属窗口用它错开主面板） |
 | `ctx.ui.show_window(name)` | ✅ M1 (2026-10-30) | 把本扩展的某个窗口置为可见（主面板里的“打开 XXX”按钮同路径）；非本扩展/不存在 → `False` |
 | `ctx.ui.register_command / post / kit` | `[M1 待]` | 命令 / 帧安全点 / 控件包（设计见 `extension_protocol.md` §5.1） |
-| `ctx.nodes.register_pack(...)` | ✅ M1 (2026-10-20) | 节点包（声明 + evaluator + 控件字段；§8） |
+| `ctx.nodes.register_pack(...)` | ✅ M1 (2026-10-20) | 节点包（声明 + evaluator + 控件字段 + `pin_visibility`/`constraints`/`rules`；§8） |
+| `ctx.ui.register_node_widget(node_type, fn)` | ✅ Phase A (2026-12-01) | 动态注册节点卡片自定义控件（或自持 `node_widgets.py` 按 manifest `node_widgets` 声明自动发现；`purge` 自动回收动态项） |
+| `ctx.docs`（`ExtensionDocsRegistry`） | ✅ Phase A (2026-12-01) | 加载期扩展文档注入（manifest `docs` + `AGENT.md` + `ctx.docs.register_file/topic` + 包 `rules`），经 Live op `extension.docs` 按 L0/L1 渐进披露 |
 | `ctx.settings(schema)` | `[M1]` | schema 化设置（自动 UI + 持久化）；落地后**页面注册进 Settings 面板**（与 `Common`/`Export` 同级 — 宿主侧已就绪: `SettingsPanel.register_page` / `unregister_pages_by_owner`，见 `Doc/Dev/ui_protocol.md` §13） |
-| `ctx.threads / ctx.jobs / ctx.bus` | `[M2]` | 受管线程 / 后台任务 / 数据总线 |
+| `ctx.threads`（`spawn_io` / `submit`） | ✅ M2 / Phase A (2026-12-01) | 登记制托管线程（强制 `{ext_id}:{name}` 归因 + 协作取消/有界等待/孤儿释放 + C2 异常隔离；`scope="extension"|"process"`） |
+| `ctx.jobs / ctx.bus` | `[M2]` | 注：`ctx.threads.submit()` 已覆盖一次性后台任务；跨扩展数据总线待定 |
 | `ctx.ui.post(fn)` | `[M1]` | 后台线程 → 渲染线程帧安全点 |
 | `device`（能力键, **非** ctx 对象） | ✅ M0 | 语义 = **允许导入设备门面** `Application.Functions.VirtualDevice`（在 C6 白名单内）；**不提供 `ctx.device`**（不扩大 API 面）; 三模式（sim/device/virtual）与无硬件验收通道见 `Doc/Dev/device_io_protocol.md` §7 |
 | `ctx.python` | ✅ 2026-11-09 | **解释器协议** — `.executable` / `.env(extra)` / `.probe(module)` / `.spawn(module, args, ...)` / `.explain()` / `.install_hint()`。总是注入（默认引擎解释器）；manifest `python` 声明自有 venv/exe；`spawn` 拉起的子进程由宿主在 disable/unload 时统一回收（§11.1） |
@@ -330,8 +347,8 @@ def on_load(self, ctx):
    链式写法与 `io = imgui.get_io(); io.x = …` 别名写法, 2026-10-12 加固）、`io/style` 赋值;
    只读查 `io.display_size` 与窗口内 `push_style_*` 允许）; 主应用与扩展示例同源守卫
    `Test/Application/Editor/test_imgui_stack_pairing.py`（含规则自检 + 早退补偿计数）。
-   运行期回归: 扩展侧自测（裸 imgui 0×0/1×1 绘制帧不崩）。
-   崩溃定位指引与上游材料: `Doc/Dev/upstream_imgui_beginchild_fullclip.md`。
+   运行期回归: 扩展侧自测（裸 imgui 0×0/1×1 绘制帧不崩），配对检查见
+   `Test/Application/Editor/test_imgui_stack_pairing.py` 与 `review_extension.py`（C8–C10）。
 
 **文本安全（imgui 字面量 — 2026-10-11, "?" 现象根治）**:
 
@@ -728,9 +745,9 @@ python Utils/Dev/check_extension_python.py --all
 | **窗口生命周期完备性**（close_policy / on_ui_event / `UIExtensionBase` 语言层强制 / 挂起停用队列）+ ExtensionKit 审查器 v0 | ✅ M1 (2026-10-11) |
 | **VirtualDevice 波形监视面板范例**（Gtec 设计语言干净重写: watch/record + 示波器 + 显示滤波 + `ext.virtual.*` 九件套 + 厂商复制指南） | ✅ M1 (2026-10-16) |
 | UI 剩余（command/kit/post）· 节点包 · 设置（schema 化） | `[M1 待]` |
-| 线程/任务/总线受管模型 · ThreadRegistry 集成 | `[M2]` |
-| 外部目录安装（.mgext）· 脚手架 `ext-init` · 示例扩展 · 贡献审计 · 边界测试全套 | `[M3]` |
-| 依赖拓扑 requires · 热重载（dev）· 扩展 op 超时声明 | `[M3+]` |
+| 线程托管（`ctx.threads` / `spawn_io` / `submit` + R4 守卫）· 加载期文档注入（`ctx.docs` / `extension.docs` L0/L1）· 44→0 全量解耦 + `node_widgets.py` | ✅ M2 / Phase A (2026-12-01) |
+| 单扩展热重载（`ExtensionManager.reload` / Settings `Reload` / `extension.reload` / `engine-editor-cli reload --watch`）+ `M10`/`C13` | ✅ Phase B (2026-12-01) |
+| 外部目录安装（.mgext）· 脚手架 `ext-init` · 贡献审计 · 依赖拓扑 `requires` · 扩展 op 超时声明 | `[M3]` |
 
 ## 14. 提交检查单（无上下文 agent 开工前自查）
 

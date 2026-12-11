@@ -517,6 +517,23 @@ def check_graph(scene_data: dict) -> list[dict]:
     #     （跨机器迁移的第一道提示 —— 换电脑后 PIE 之前就能看见, 协议 device_io_protocol §12）
     entries.extend(_check_device_aliases(nodes))
 
+    # 13. 第三方/自定义扩展包声明的通用图约束（跳过上方已单独执行的内置 code）
+    try:
+        from Application.Core.NodeGraph.graph_constraints import validate_pack_constraints
+
+        _builtin_codes = {
+            "siggen_pairing", "pool_pairing", "pool_reference",
+            "epoch_reference", "bci_reference",
+        }
+        for code, msg in validate_pack_constraints(nodes, exclude_codes=_builtin_codes):
+            node_id = None
+            m = _NODE_ID_RE.match(msg)
+            if m:
+                node_id = int(m.group(1))
+            entries.append(_entry("error", code, msg, node_id))
+    except Exception as e:  # noqa: BLE001
+        entries.append(_entry("error", "pack_constraints", f"pack constraint check failed: {e}"))
+
     return entries
 
 

@@ -2,16 +2,18 @@
 
 > 提供静态审查器与无头 ImGui 测试入口，无需引擎运行，零依赖。
 
-## review_extension.py — 静态审查器 v0
+## 静态审查器（`flyvibing-review`）
 
 ```powershell
-# 审查单个/多个扩展目录
-python packages/extension-kit/review_extension.py Application/Functions/SerialParallelDevice
-# 审查仓库内全部扩展
-python packages/extension-kit/review_extension.py --all
+# 已安装工具包时（任意目录，建议在引擎仓库根执行）
+flyvibing-review Application/Functions/SerialParallelDevice
+flyvibing-review --all
+
+# 或直接运行源码模块
+python -m flyvibing_extension_kit.review_extension Application/Functions/SerialParallelDevice
 ```
 
-检查 manifest（M1-M6）/ 代码静态（C1-C11：UIExtensionBase / on_ui_event / close_policy /
+检查 manifest（M1–M9）/ 代码静态（C1–C11：UIExtensionBase / on_ui_event / close_policy /
 ops 前缀 / monkey-patch / import 白名单 / **imgui 文本字形安全** /
 **imgui 窗口栈配对纪律**（C8 gated `begin_child` → FAIL；C9 无条件 `end_combo` → WARN；
 C10 顶层创建 imgui context/窗口/GL → FAIL）/ **C11 全局 imgui 状态禁令**（`create/destroy_context`、
@@ -19,8 +21,8 @@ C10 顶层创建 imgui context/窗口/GL → FAIL）/ **C11 全局 imgui 状态�
 退出码：0 = 无 FAIL；1 = 存在 FAIL（可接 CI）。
 
 规范依据：`Doc/ExtDev/extension_dev_protocol.md`（§4 manifest / §7 UI 完备性·文本安全·
-窗口栈配对 / §12 测试 / §14 检查单）。配对纪律的崩溃机理与上游材料：
-`Doc/Dev/upstream_imgui_beginchild_fullclip.md` + `Utils/Dev/repro_imgui_child_clipping.py`。
+窗口栈配对 / §12 测试 / §14 检查单）。栈配对静态守卫见
+`Test/Application/Editor/test_imgui_stack_pairing.py`。
 
 ## imgui_headless.py — 无头 imgui 上下文（唯一入口）
 

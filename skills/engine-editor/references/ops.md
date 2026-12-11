@@ -10,10 +10,11 @@
 
 启动 PIE（等同 Run 按钮；启动前硬预检，force 跳过 / auto_fix 自动修）
 
-预检只看“必然不生效”的状态（如未注册节点类型 → 图不会求值）。被拦时返回 {"error": "preflight_failed", "problems": [...]}，每条带 fix（可复制命令）与 owners（缺哪个扩展）；原因同时写入 sim.state 的 last_error，force 运行时 sim.state 会一直带 forced_unknown_types。
+预检只看“必然不生效”的状态（如未注册节点类型 → 图不会求值）。被拦时返回 {"error": "preflight_failed", "problems": [...]}，每条带 fix（可复制命令）与 owners（缺哪个扩展）；原因同时写入 sim.state 的 last_error，force 运行时 sim.state 会一直带 forced_unknown_types。lockstep=false 时 PIE 渲染不再等编辑器帧（旧行为让 PIE 被编辑器帧率钉死；见 Doc/Dev/phase_profiling_protocol.md）。
 
 - `force` (bool, 可选) — true=跳过未知节点类型等预检硬拦（默认 false）
 - `auto_fix` (bool, 可选) — true=先启用缺失扩展并就地补全画布节点，再启动
+- `lockstep` (bool, 可选) — true=PIE 渲染与编辑器严格逐帧交替（旧行为/确定性对照）；默认 false=解耦
 
 - 示例: `engine-editor-cli call sim.play force=true auto_fix=true`
 
@@ -25,7 +26,7 @@
 
 ### `sim.state`
 
-查询模拟状态（state / runtime_alive）
+查询模拟状态（state / runtime_alive / lockstep；运行时附带 pie_fps 与帧分布）
 
 - 示例: `engine-editor-cli call sim.state`
 
@@ -502,6 +503,9 @@ Node Editor 额外返回 view 诊断: canvas_w/zoom/mouse/selected_nodes/box/nod
 - `source` (enum, 可选) — canvas(默认) / graph
 - `graph` (json, 可选) — source=graph 时必填
 - `frames` (int, 可选) — 默认 360
+- `dt` (float, 可选) — fake-time 步长；默认 1/60
+- `realtime` (bool, 可选) — wall-clock 实速（默认 false）
+- `allow_long` (bool, 可选) — 允许 realtime >10s（默认 false）
 - `seed` (int, 可选) — 默认 0
 - `verbose` (bool, 可选) — 默认 true
 
@@ -630,6 +634,19 @@ Node Editor 额外返回 view 诊断: canvas_w/zoom/mouse/selected_nodes/box/nod
 
 - 示例: `engine-editor-cli call extension.list`
 
+### `extension.docs`
+
+读取加载时注入的扩展文档（渐进披露：省略 id → L0 索引；给 id [topic] → L1 详情）
+
+统一暴露扩展 manifest `docs`、`AGENT.md`、`ctx.docs` 与节点包 `rules`；默认 L0 只返回摘要、when_to_use 与 topic 目录，避免把扩展文档灌爆上下文。
+
+- `id` (str, 可选) — 扩展 id（如 bci / virtual / device）；省略返回 L0 总索引
+- `topic` (str, 可选) — 单篇文档主题名（如 node_rules / agent），需配合 id
+
+- 示例: `engine-editor-cli call extension.docs    # L0 索引
+id=bci   # L1 全量
+id=bci topic=node_rules   # 单 topic`
+
 ### `extension.python`
 
 读/写扩展解释器（manifest `python` 协议）— 给 path 即覆盖并立即生效
@@ -658,6 +675,17 @@ id=device path=C:/envs/eeg/Scripts/python.exe   # 覆盖`
 - `id` (str, 必填) — 扩展 id
 
 - 示例: `engine-editor-cli call extension.disable id=VALUE`
+
+### `extension.reload`
+
+热重载单个扩展（卸载清理 sys.modules/pack/widget → 重读 manifest → 重新装载；PIE 运行时拒绝）
+
+单窗口迭代开发入口；返回 `{id, reloaded, status, version, elapsed_ms, purged_modules, rehydrated_nodes, panel_state, ops, orphaned_threads, warnings, error}`。
+
+- `id` (str, 必填) — 扩展 id（如 virtual / my_ext）
+- `force` (bool, 可选) — 跳过 manifest reload.allow=false 与原生二进制告警（默认 false；PIE 运行时始终拒绝）
+
+- 示例: `engine-editor-cli call extension.reload id=sigproc`
 
 ## 设置
 
@@ -704,6 +732,40 @@ id=device path=C:/envs/eeg/Scripts/python.exe   # 覆盖`
 线程注册表快照（注册/未注册漂移/停滞检测; 见 Doc/Dev/threading_protocol.md）
 
 - 示例: `engine-editor-cli call threads.snapshot`
+
+## 性能诊断
+
+### `perf.profile`
+
+开关分相计时（见 Doc/Dev/phase_profiling_protocol.md）
+
+- `on` (bool, 可选) — true=开 / false=关（省略=查询当前状态）
+- `reset` (bool, 可选) — true=清空样本（已开启时不会自动清 → 对照实验必须带）
+- `target` (enum, 可选) — "editor"(默认) / "pie" / "all"
+
+- 示例: `engine-editor-cli call perf.profile on=true reset=true`
+
+### `perf.phases`
+
+分相统计快照（帧内各相排他时间/占比/百分位 + 未归因时间）
+
+- `target` (enum, 可选) — "all"(默认) / "editor" / "pie"
+- `text` (bool, 可选) — true=附带人读表格
+
+- 示例: `engine-editor-cli call perf.phases target="mesh" text=true`
+
+## 路径与宏
+
+### `path.roots`
+
+路径根与宏（engine/project/game/output/cwd + 可解析单个 spec）
+
+宏: <EngineRoot>(别名 <EditorRoot>) / <ProjectRoot> / <GameRoot> / <OutputRoot> / <Cwd>，大小写不敏感；`<` `>` 在 Windows 上是非法文件名，所以不会与真实目录混淆。相对路径默认落在 output 根。未知宏返回 resolve.error（不静默降级）。扩展侧等价接口: ctx.paths.resolve(spec)。
+
+- `resolve` (str, 可选) — 要解析的路径 spec（可含 <Macro>），返回 expanded 与 absolute
+- `text` (bool, 可选) — true=附带人读摘要
+
+- 示例: `engine-editor-cli call path.roots resolve=VALUE text=true`
 
 ## 编辑器
 

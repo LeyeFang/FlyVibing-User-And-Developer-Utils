@@ -105,6 +105,56 @@
 `PYTHONNOUSERSITE=1`（不读用户 site-packages, 双向不污染）、
 `PYTHONDONTWRITEBYTECODE=1`（只读介质可跑）。run_game.cmd 内容保持 **ASCII only**（避免代码页问题）。
 
+### 4.1 输出根（output root）— 2026-11-11 落地
+
+#### 为什么
+
+范式侧 issue（`ISSUE_20261111_export_file_io_gaps.md`）暴露：成品自带 `output/`
+却**没有任何写入走它**；`TextFileWrite` 按进程 CWD 解析 → 在成品根凭空造出
+`Test/TestProject/...`（装到只读位置直接失败）；扩展把**开发机绝对路径**写进场景
+prop → 换机器写不进去或悄悄写到别人的同名目录。
+
+#### 语义
+
+| `relative_to` | 相对路径解析到 |
+|---|---|
+| **`output`（默认）** | 成品 `<bundle>/output` · PIE `<工程>/output` · 编辑器 `<引擎>/output` |
+| `project` | 工程根（成品里 = 成品根） |
+| `cwd` | 进程工作目录（**旧行为**，显式 opt-in） |
+
+- **绝对路径永远原样使用**（显式覆盖）；导出器会在 `export_manifest.json`
+  写 `absolute_paths` 并打 `[Export] PORTABILITY:` 告警。
+- `MGE_OUTPUT_DIR=<path>` 可整体改道（部署/多用户机器/只读盘）。
+- 路径解析唯一实现：`Application/Core/FileSystem/DataPaths.py`
+  （`resolve_write_path` / `data_roots`）。**扩展不要自己拼 `os.getcwd()`**，
+  用 `ctx.output_dir`（`ExtensionContext` 已提供绝对路径）。
+- `save_data(...)` 增加 `base_dir=` 参数；写文件节点传输出根。
+
+#### 生效链路
+
+```
+PlayerBootstrap.run()  → GameRuntime.set_data_roots(output_root=session.output_dir,
+                                                   project_root=session.root)
+SimulationController   → GameRuntime.set_data_roots(output_root=<project>/output, ...)
+RuntimeNodeLayer.OnAttach → ExecutionContext.output_root / .project_root
+evaluator (TextFileWrite / SaveData / PathVar) → resolve_write_path(..., roots=ctx.data_roots())
+```
+
+> **dry-run 现在真的零副作用**：旧实现先 `os.makedirs()` 再判 `ctx.dry_run`，
+> 干跑会建目录。已改为先判、后建。
+
+#### 导出器文件卫生（同批修复）
+
+| 项 | 行为 |
+|---|---|
+| 目录名跳过 | `.git` / `.hg` / `.svn` / `.venv` / `venv` / `__pycache__` / `.idea` / `.vscode` / `.mypy_cache` / `.pytest_cache` / `.ruff_cache` / `node_modules`（`EXPORT_SKIP_DIR_NAMES`） |
+| 文件后缀跳过 | `*.pyc` / `*.pyo` |
+| 单文件失败 | **不中断整棵树**；收集到 `errors`，摘要里 `copy_error_count` + `[Export] ERROR:` |
+| 可移植性审计 | 场景 prop 里的绝对路径 → `absolute_paths`（含 Windows 盘符 / POSIX 根 / UNC；`builtin://` 不算） |
+
+> 起因：本地扩展常是独立 git 仓库，git 对象在 Windows 上只读 →
+> `copytree` 刷出数百条 `Permission denied`，真告警被淹没且成品处于"部分拷贝"。
+
 ---
 
 ## 5. 打包流水线（开发机）
@@ -128,6 +178,32 @@
 |---|---|---|
 | 子集排除 | `imgui-bundle` + MCP 工具链 26 包（`collect_wheels.py` 的 `_EDITOR_ONLY`） | 包内隐藏后 dry-run + 窗口运行全绿（2026-09-28 实证）；边界测试运行时树扫描（除 Editor 与 Vulkan 外不得 import `imgui_bundle`/`mcp`） |
 | 发行版瘦身 | `Lib/test`(146M) / `Doc`(63M) / 全部 `*.pdb`(266M) | 与运行无关的 CPython 发行版内容 |
+
+- 生成链：`collect_wheels.py` 写 `requirements.runtime.txt` → `prepare_runtime.py` 按它安装 + `trim_image()` + `check_editor_only()` 断言；
+- 实测（2026-09-28）：镜像 887 → **364 MiB**；整包 1.3 GB → **409 MB**（其中 runtime 324 MB；导出时剔除 `__pycache__`）+ dry-run/窗口 e2e 全绿；
+- ⚠️ 导出包内**不再能运行编辑器**（imgui 不在镜像中）——`wheelhouse/` 保留**全量轮子**与 `requirements.export.txt`，需要“全量/编辑器版”环境时用 wheelhouse 重建即可。
+
+---
+
+## 6. 边界与守卫
+
+- 播放器链路（`PlayerEntry` / `PlayerBootstrap` / `Core/Project`）必须能在外界
+  **阻断 imgui_bundle + Application.Editor** 的情况下导入 —
+  已纳入 `Test/Application/Core/test_node_graph_boundary.py` 运行时链路清单。
+- `Core/Project/**` 另有独立源码扫描（`test_runtime_project_loader.py`）。
+- 修改导出/播放器行为后必跑：
+  `test_runtime_project_loader.py`、`test_node_graph_boundary.py`、
+  `Application/PlayerEntry.py <工程> --dry-run`、`--frames 60` 冒烟。
+
+## 7. 已知缺口 / 后续
+
+1. 品牌设备 SDK wheel（free-threading 兼容）就绪后放入 `Resource/wheels/`（重跑 collect_wheels + prepare_runtime）。
+2. `fullscreen` 窗口模式尚未实现（`window.mode` 已预留）。
+3. 自定义资产（mesh/texture/shader）导入不持久化（`project_export_protocol.md` §7.5）——
+   用到它们的实验包会缺资源；打包前会强告警。
+4. ~~实验数据默认写入 `output/`；数据节点仍以 CWD 为相对基准，后续接入 `game.json output_dir` 统一策略。~~
+   ✅ **已实现（2026-11-11）** — 见 §4.1 输出根。
+5. Windows Sandbox / 中文路径 / 只读介质 三场景验证（P4）。
 
 ## 8. 扩展依赖进产物（2026-11-14 — `python.runtime`）
 
@@ -193,11 +269,6 @@ _distribute_extension_python → engine: wheelhouse/<ext>/wheels → pip --no-in
 | `extensions.python_problems` | 非空 = 本次导出被挡下的原因 |
 | `extensions.pruned_subdirs` | 被瘦身删掉的扩展子目录 |
 | `game.extension_python` | 实际落地结果（`installed` 带 `source` = `wheelhouse` / `engine_venv`、`present`、`failed`） |
-
-
-- 生成链：`collect_wheels.py` 写 `requirements.runtime.txt` → `prepare_runtime.py` 按它安装 + `trim_image()` + `check_editor_only()` 断言；
-- 实测（2026-09-28）：镜像 887 → **364 MiB**；整包 1.3 GB → **409 MB**（其中 runtime 324 MB；导出时剔除 `__pycache__`）+ dry-run/窗口 e2e 全绿；
-- ⚠️ 导出包内**不再能运行编辑器**（imgui 不在镜像中）——`wheelhouse/` 保留**全量轮子**与 `requirements.export.txt`，需要“全量/编辑器版”环境时用 wheelhouse 重建即可。
 
 ## 9. 引擎不得硬依赖扩展（O9，2026-11-14）
 
@@ -288,80 +359,4 @@ C 类的分布（AST 统计，文档字符串不算）：
 **同类残留的顺手修复**：`LiveCommandServer._op_device_save`（`op` 在扩展缺席时抛
 `ImportError` → 现在返回 `extension_unavailable`）、`widgets/epoch.py`（直接 import BCI
 扩展 → 走接缝）。
-
-
-
----
-
-## 6. 边界与守卫
-
-- 播放器链路（`PlayerEntry` / `PlayerBootstrap` / `Core/Project`）必须能在外界
-  **阻断 imgui_bundle + Application.Editor** 的情况下导入 —
-  已纳入 `Test/Application/Core/test_node_graph_boundary.py` 运行时链路清单。
-- `Core/Project/**` 另有独立源码扫描（`test_runtime_project_loader.py`）。
-- 修改导出/播放器行为后必跑：
-  `test_runtime_project_loader.py`、`test_node_graph_boundary.py`、
-  `Application/PlayerEntry.py <工程> --dry-run`、`--frames 60` 冒烟。
-
-## 7. 已知缺口 / 后续
-
-1. 品牌设备 SDK wheel（free-threading 兼容）就绪后放入 `Resource/wheels/`（重跑 collect_wheels + prepare_runtime）。
-2. `fullscreen` 窗口模式尚未实现（`window.mode` 已预留）。
-3. 自定义资产（mesh/texture/shader）导入不持久化（`project_export_protocol.md` §7.5）——
-   用到它们的实验包会缺资源；打包前会强告警。
-4. ~~实验数据默认写入 `output/`；数据节点仍以 CWD 为相对基准，后续接入 `game.json output_dir` 统一策略。~~
-   ✅ **已实现（2026-11-11）** — 见 §4.1 输出根。
-5. Windows Sandbox / 中文路径 / 只读介质 三场景验证（P4）。
-
----
-
-## 4.1 输出根（output root）— 2026-11-11 落地
-
-### 为什么
-
-范式侧 issue（`ISSUE_20261111_export_file_io_gaps.md`）暴露：成品自带 `output/`
-却**没有任何写入走它**；`TextFileWrite` 按进程 CWD 解析 → 在成品根凭空造出
-`Test/TestProject/...`（装到只读位置直接失败）；扩展把**开发机绝对路径**写进场景
-prop → 换机器写不进去或悄悄写到别人的同名目录。
-
-### 语义
-
-| `relative_to` | 相对路径解析到 |
-|---|---|
-| **`output`（默认）** | 成品 `<bundle>/output` · PIE `<工程>/output` · 编辑器 `<引擎>/output` |
-| `project` | 工程根（成品里 = 成品根） |
-| `cwd` | 进程工作目录（**旧行为**，显式 opt-in） |
-
-- **绝对路径永远原样使用**（显式覆盖）；导出器会在 `export_manifest.json`
-  写 `absolute_paths` 并打 `[Export] PORTABILITY:` 告警。
-- `MGE_OUTPUT_DIR=<path>` 可整体改道（部署/多用户机器/只读盘）。
-- 路径解析唯一实现：`Application/Core/FileSystem/DataPaths.py`
-  （`resolve_write_path` / `data_roots`）。**扩展不要自己拼 `os.getcwd()`**，
-  用 `ctx.output_dir`（`ExtensionContext` 已提供绝对路径）。
-- `save_data(...)` 增加 `base_dir=` 参数；写文件节点传输出根。
-
-### 生效链路
-
-```
-PlayerBootstrap.run()  → GameRuntime.set_data_roots(output_root=session.output_dir,
-                                                   project_root=session.root)
-SimulationController   → GameRuntime.set_data_roots(output_root=<project>/output, ...)
-RuntimeNodeLayer.OnAttach → ExecutionContext.output_root / .project_root
-evaluator (TextFileWrite / SaveData / PathVar) → resolve_write_path(..., roots=ctx.data_roots())
-```
-
-> **dry-run 现在真的零副作用**：旧实现先 `os.makedirs()` 再判 `ctx.dry_run`，
-> 干跑会建目录。已改为先判、后建。
-
-### 导出器文件卫生（同批修复）
-
-| 项 | 行为 |
-|---|---|
-| 目录名跳过 | `.git` / `.hg` / `.svn` / `.venv` / `venv` / `__pycache__` / `.idea` / `.vscode` / `.mypy_cache` / `.pytest_cache` / `.ruff_cache` / `node_modules`（`EXPORT_SKIP_DIR_NAMES`） |
-| 文件后缀跳过 | `*.pyc` / `*.pyo` |
-| 单文件失败 | **不中断整棵树**；收集到 `errors`，摘要里 `copy_error_count` + `[Export] ERROR:` |
-| 可移植性审计 | 场景 prop 里的绝对路径 → `absolute_paths`（含 Windows 盘符 / POSIX 根 / UNC；`builtin://` 不算） |
-
-> 起因：本地扩展常是独立 git 仓库，git 对象在 Windows 上只读 →
-> `copytree` 刷出数百条 `Permission denied`，真告警被淹没且成品处于"部分拷贝"。
 

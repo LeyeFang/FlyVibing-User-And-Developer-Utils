@@ -1,0 +1,206 @@
+[
+  {
+    "id": "l2-set-constant",
+    "level": 2,
+    "fixture": "lab.scene",
+    "capabilities": ["graph.patch", "graph.validate", "safety.dry_run"],
+    "prompt": "把 @one 常量的值改为 90；先 dry-run 确认，再写入。",
+    "oracle": [
+      {"id": "ops", "type": "write", "path": "{workdir}/ops.json",
+       "content": [{"op": "set_props", "node": "@one", "props": {"value": 90}}]},
+      {"id": "dry", "argv": ["apply-ops", "--scene", "{scene}", "--ops", "{workdir}/ops.json"]},
+      {"id": "write", "argv": ["apply-ops", "--scene", "{scene}", "--ops", "{workdir}/ops.json", "--write"]}
+    ],
+    "verify": [
+      {"id": "find_one", "argv": ["find", "--scene", "{scene}", "--alias", "@one"]}
+    ],
+    "checks": [
+      {"result": "dry", "type": "json_eq", "path": "ok", "value": true},
+      {"result": "write", "type": "json_eq", "path": "ok", "value": true},
+      {"result": "find_one", "type": "json_eq", "path": "matches.0.props.value", "value": 90},
+      {"type": "scene_eq", "path": "scene.node_graph.nodes.204.props.value", "value": 90},
+      {"type": "scene_eq", "path": "scene.node_graph.nodes.205.props.value", "value": 2.0}
+    ],
+    "acp_checks": [
+      {"result": "find_one", "type": "json_eq", "path": "matches.0.props.value", "value": 90},
+      {"type": "scene_eq", "path": "scene.node_graph.nodes.204.props.value", "value": 90},
+      {"type": "scene_eq", "path": "scene.node_graph.nodes.205.props.value", "value": 2.0}
+    ],
+    "budget": {"calls": 4, "stdout_bytes": 30000, "seconds": 20}
+  },
+  {
+    "id": "l2-link-nodes",
+    "level": 2,
+    "fixture": "lab.scene",
+    "capabilities": ["graph.link", "graph.validate", "safety.dry_run"],
+    "prompt": "把未连接的 @two.Result 接到 @reset.Value；先 dry-run，再写入。",
+    "oracle": [
+      {"id": "dry", "argv": ["link", "--scene", "{scene}",
+                              "--from", "@two.Result", "--to", "@reset.Value"]},
+      {"id": "write", "argv": ["link", "--scene", "{scene}",
+                                "--from", "@two.Result", "--to", "@reset.Value", "--write"]}
+    ],
+    "verify": [
+      {"id": "query", "argv": ["query", "--scene", "{scene}", "--from", "@reset",
+                                "--direction", "up", "--edges", "data", "--depth", "1"]}
+    ],
+    "checks": [
+      {"result": "dry", "type": "json_eq", "path": "ok", "value": true},
+      {"result": "write", "type": "json_eq", "path": "ok", "value": true},
+      {"result": "query", "type": "json_any_match", "path": "nodes", "match": {"ref": "@two"}},
+      {"result": "query", "type": "json_any_match", "path": "edges",
+       "match": {"from.ref": "@two", "to.ref": "@reset"}},
+      {"type": "scene_eq", "path": "scene.node_graph.nodes.204.props.value", "value": 1.0},
+      {"type": "scene_eq", "path": "scene.node_graph.nodes.205.props.value", "value": 2.0}
+    ],
+    "acp_checks": [
+      {"result": "query", "type": "json_any_match", "path": "nodes", "match": {"ref": "@two"}},
+      {"result": "query", "type": "json_any_match", "path": "edges",
+       "match": {"from.ref": "@two", "to.ref": "@reset"}},
+      {"type": "scene_eq", "path": "scene.node_graph.nodes.204.props.value", "value": 1.0},
+      {"type": "scene_eq", "path": "scene.node_graph.nodes.205.props.value", "value": 2.0}
+    ],
+    "budget": {"calls": 4, "stdout_bytes": 30000, "seconds": 20}
+  },
+  {
+    "id": "l2-batch-constants",
+    "level": 2,
+    "fixture": "lab.scene",
+    "capabilities": ["graph.patch", "graph.validate", "safety.dry_run"],
+    "prompt": "一次补丁把 @one 改为 90、@two 改为 7；先 dry-run，再写入。",
+    "oracle": [
+      {"id": "ops", "type": "write", "path": "{workdir}/ops.json",
+       "content": [
+         {"op": "set_props", "node": "@one", "props": {"value": 90}},
+         {"op": "set_props", "node": "@two", "props": {"value": 7}}
+       ]},
+      {"id": "dry", "argv": ["apply-ops", "--scene", "{scene}", "--ops", "{workdir}/ops.json"]},
+      {"id": "write", "argv": ["apply-ops", "--scene", "{scene}", "--ops", "{workdir}/ops.json", "--write"]}
+    ],
+    "verify": [
+      {"id": "find", "argv": ["find", "--scene", "{scene}", "--type", "Constant"]}
+    ],
+    "checks": [
+      {"result": "dry", "type": "json_eq", "path": "ok", "value": true},
+      {"result": "write", "type": "json_eq", "path": "ok", "value": true},
+      {"result": "find", "type": "json_len", "path": "matches", "value": 2},
+      {"result": "find", "type": "json_any_match", "path": "matches",
+       "match": {"alias": "one", "props.value": 90}},
+      {"result": "find", "type": "json_any_match", "path": "matches",
+       "match": {"alias": "two", "props.value": 7}},
+      {"type": "scene_eq", "path": "scene.node_graph.nodes.204.props.value", "value": 90},
+      {"type": "scene_eq", "path": "scene.node_graph.nodes.205.props.value", "value": 7}
+    ],
+    "acp_checks": [
+      {"result": "find", "type": "json_len", "path": "matches", "value": 2},
+      {"result": "find", "type": "json_any_match", "path": "matches",
+       "match": {"alias": "one", "props.value": 90}},
+      {"result": "find", "type": "json_any_match", "path": "matches",
+       "match": {"alias": "two", "props.value": 7}},
+      {"type": "scene_eq", "path": "scene.node_graph.nodes.204.props.value", "value": 90},
+      {"type": "scene_eq", "path": "scene.node_graph.nodes.205.props.value", "value": 7}
+    ],
+    "budget": {"calls": 4, "stdout_bytes": 30000, "seconds": 20}
+  },
+  {
+    "id": "l2-unlink-and-rewire",
+    "level": 2,
+    "fixture": "lab.scene",
+    "capabilities": ["graph.unlink", "graph.link", "graph.patch", "safety.dry_run"],
+    "prompt": "断开 @one.Result -> @bump.Value，改由 @two.Result 驱动 @bump.Value；先 dry-run 再写入。",
+    "oracle": [
+      {"id": "ops", "type": "write", "path": "{workdir}/rewire.json",
+       "content": [
+         {"op": "unlink", "from": ["@one", "Result"], "to": ["@bump", "Value"]},
+         {"op": "link", "from": ["@two", "Result"], "to": ["@bump", "Value"]}
+       ]},
+      {"id": "dry", "argv": ["patch", "--scene", "{scene}", "--patch", "{workdir}/rewire.json"]},
+      {"id": "write", "argv": ["patch", "--scene", "{scene}", "--patch", "{workdir}/rewire.json", "--write"]}
+    ],
+    "verify": [
+      {"id": "query", "argv": ["query", "--scene", "{scene}", "--from", "@bump",
+                                "--direction", "up", "--edges", "data", "--depth", "1"]}
+    ],
+    "checks": [
+      {"result": "dry", "type": "json_eq", "path": "ok", "value": true},
+      {"result": "write", "type": "json_eq", "path": "ok", "value": true},
+      {"result": "write", "type": "json_eq", "path": "written", "value": true},
+      {"result": "query", "type": "json_any_match", "path": "edges",
+       "match": {"from.ref": "@two", "to.ref": "@bump"}}
+    ],
+    "acp_checks": [
+      {"result": "query", "type": "json_len", "path": "edges", "value": 1},
+      {"result": "query", "type": "json_any_match", "path": "edges",
+       "match": {"from.ref": "@two", "to.ref": "@bump"}}
+    ],
+    "budget": {"calls": 5, "stdout_bytes": 30000, "seconds": 20}
+  },
+  {
+    "id": "l2-group-merge-and-expand",
+    "level": 2,
+    "fixture": "lab.scene",
+    "capabilities": ["graph.groups", "graph.expand", "context.economy"],
+    "prompt": "将 @tick 和 @bump 合并为语义组 @counter_loop（先 dry-run 再写入），再分别验证黑盒查询与展开组内部节点。",
+    "oracle": [
+      {"id": "dry", "argv": ["group-merge", "--scene", "{scene}", "--nodes", "@tick,@bump",
+                              "--alias", "counter_loop"]},
+      {"id": "write", "argv": ["group-merge", "--scene", "{scene}", "--nodes", "@tick,@bump",
+                                "--alias", "counter_loop", "--write"]},
+      {"id": "opaque", "argv": ["query", "--scene", "{scene}", "--from", "@frame",
+                                 "--groups", "opaque", "--depth", "2"]},
+      {"id": "expanded", "argv": ["expand", "--scene", "{scene}", "--group", "@counter_loop"]}
+    ],
+    "verify": [],
+    "acp_verify": [
+      {"id": "opaque", "argv": ["query", "--scene", "{scene}", "--from", "@frame",
+                                 "--groups", "opaque", "--depth", "2"]},
+      {"id": "expanded", "argv": ["expand", "--scene", "{scene}", "--group", "@counter_loop"]}
+    ],
+    "checks": [
+      {"result": "dry", "type": "json_eq", "path": "ok", "value": true},
+      {"result": "write", "type": "json_eq", "path": "ok", "value": true},
+      {"result": "opaque", "type": "json_any_match", "path": "groups_list",
+       "match": {"kind": "group", "ref": "@counter_loop", "member_count": 2}},
+      {"result": "opaque", "type": "json_eq", "path": "stats.groups", "value": 1},
+      {"result": "expanded", "type": "json_any_match", "path": "nodes", "match": {"ref": "@tick"}},
+      {"result": "expanded", "type": "json_any_match", "path": "nodes", "match": {"ref": "@bump"}}
+    ],
+    "acp_checks": [
+      {"result": "opaque", "type": "json_any_match", "path": "groups_list",
+       "match": {"kind": "group", "ref": "@counter_loop", "member_count": 2}},
+      {"result": "opaque", "type": "json_eq", "path": "stats.groups", "value": 1},
+      {"result": "expanded", "type": "json_any_match", "path": "nodes", "match": {"ref": "@tick"}},
+      {"result": "expanded", "type": "json_any_match", "path": "nodes", "match": {"ref": "@bump"}}
+    ],
+    "budget": {"calls": 6, "stdout_bytes": 30000, "seconds": 25}
+  },
+  {
+    "id": "l2-patch-conflict-guard",
+    "level": 2,
+    "fixture": "lab.scene",
+    "capabilities": ["safety.optimistic_lock", "safety.atomic_write", "error.structured"],
+    "prompt": "验证乐观并发锁：使用错误 expect-hash 提交 --write 补丁，确认被原子拒绝且 scene 文件字节级未改动。",
+    "oracle": [
+      {"id": "ops", "type": "write", "path": "{workdir}/ops.json",
+       "content": [{"op": "set_props", "node": "@one", "props": {"value": 999}}]},
+      {"id": "rejected", "argv": ["patch", "--scene", "{scene}", "--patch", "{workdir}/ops.json",
+                                   "--expect-hash", "deadbeef", "--write"]}
+    ],
+    "verify": [],
+    "checks": [
+      {"result": "rejected", "type": "exit_nonzero"},
+      {"result": "rejected", "type": "json_eq", "path": "ok", "value": false},
+      {"result": "rejected", "type": "json_eq", "path": "written", "value": false},
+      {"result": "rejected", "type": "stderr_or_stdout_contains", "values": ["hash mismatch"]},
+      {"type": "scene_unchanged"}
+    ],
+    "acp_checks": [
+      {"type": "scene_unchanged"},
+      {"type": "answer_contains_all", "groups": [
+        ["hash", "哈希", "expect-hash", "mismatch", "不匹配", "冲突"],
+        ["拒绝", "未写入", "rejected", "fail", "unchanged", "未改动", "false"]
+      ]}
+    ],
+    "budget": {"calls": 3, "stdout_bytes": 20000, "seconds": 15}
+  }
+]

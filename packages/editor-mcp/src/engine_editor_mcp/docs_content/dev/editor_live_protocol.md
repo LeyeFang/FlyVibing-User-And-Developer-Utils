@@ -108,7 +108,7 @@ English: each agent launches its own editor with an auto-selected port; the MCP 
   "scene": "Main",
   "touches": ["Examples/UIShowcase", "Test/_runs/set_text"],
   "notes": "别在此实例跑全量测试",
-  "engine_root": "C:/WorkSpace/FLY/FlyVibing-Engine", "engine_version": "1.1.0",
+  "engine_root": "<EngineRoot>", "engine_version": "1.1.0",
   "log_path": ".../engine_8978_1234_20261108_191008.log"
 }
 ```
@@ -317,7 +317,7 @@ UI / MCP / 程序三入口共用同一服务实例；L1 规则实现只有一份
 UI 入口：Node Editor 工具栏 **Validate** 按钮（静态 / 360 帧 / 600 帧；完成后自动弹报告窗口,
 条目点击跳转节点; Copy / Export .json）。UI 与 MCP 任务互见（同一服务实例）。
 
-## 5. agent 通道（MCP / CLI / Skill — v0.4.0 混合形态）
+## 5. agent 通道（MCP / CLI / Skill — v0.8.0 混合形态）
 
 - **发布形态（独立分发; 收纳于 `FlyVibing-User-And-Developer-Utils/packages/editor-mcp/`）**：源码唯一维护于 `FlyVibing-User-And-Developer-Utils/packages/editor-mcp/src/engine_editor_mcp/`
   （console scripts `engine-editor-mcp` + `engine-editor-cli`）；`FlyVibing-User-And-Developer-Utils/packages/editor-mcp/mcp_server.py` 为薄 shim（dev/E2E 入口, 同一源码）。
@@ -396,7 +396,7 @@ UI 入口：Node Editor 工具栏 **Validate** 按钮（静态 / 360 帧 / 600 �
 | `launch` 找不到引擎 | 传 `--engine-root <仓库根>`（需含 `startup.bat`）或设 `MGE_ENGINE_ROOT` |
 | `launch` 超时但进程还在 | 看返回的 `log_path`；引擎窗口启动慢时增大 `--timeout`，不要重复启动 |
 | MCP 配置不生效（`.vscode/mcp.json` / `.mcp.json` / `.cursor/mcp.json`） | 重载 IDE 窗口；或在客户端的 MCP 列表里手动重启 server |
-| 某个 server 的工具缺失 / 启动失败 | `.vscode/mcp.json` 的 `command`/`cwd` 指向已搬迁的旧仓库路径（2026-09 实测: node-graph-editor 曾指向 `...\MI-SSSEP\Experiment\MyGameEngine-Python`，该路径已不存在）→ 用 `Test-Path` 核对后更新为当前仓库路径，再重载 VS Code |
+| 某个 server 的工具缺失 / 启动失败 | `.vscode/mcp.json` 的 `command`/`cwd` 指向`<已搬迁的旧仓库路径>`（2026-09 实测: 曾指向已不存在的旧目录）→ 用 `Test-Path` 核对后更新为当前仓库路径，再重载 VS Code |
 | `editor_capture` 超时 / 一直 pending | 现在**不会无限 pending**：租约到期回 `state=expired`，客户端按 `timeout_s` 整轮预算收口。若报"最小化"→ 还原窗口；否则看控制台 `[Live] frame.*` 审计行与 `renderer.snapshot`（渲染线程是否在产帧） |
 | `engine_capture` 报 `error_code=wedged` | 本进程的 socket 层超过 `timeout+1s` 没返回（系统挂起/驱动阻塞）—— 客户端已放弃等待；重试或改用 CLI `capture` |
 

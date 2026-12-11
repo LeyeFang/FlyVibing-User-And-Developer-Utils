@@ -1,0 +1,121 @@
+{
+  "schema": "benchy/coverage/v1",
+  "tasks": 20,
+  "levels": {
+    "0": 5,
+    "1": 5,
+    "2": 6,
+    "3": 4
+  },
+  "capabilities": {
+    "cli.manifest": [
+      "l0-schema-manifest"
+    ],
+    "cli.schema": [
+      "l0-schema-manifest"
+    ],
+    "context.economy": [
+      "l0-progressive-disclosure",
+      "l2-group-merge-and-expand"
+    ],
+    "error.recovery": [
+      "l3-error-recovery-rewire"
+    ],
+    "error.structured": [
+      "l2-patch-conflict-guard",
+      "l3-error-recovery-rewire"
+    ],
+    "graph.apply": [
+      "l3-paradigm-mi-build-sim"
+    ],
+    "graph.build": [
+      "l3-paradigm-mi-build-sim"
+    ],
+    "graph.expand": [
+      "l2-group-merge-and-expand"
+    ],
+    "graph.find": [
+      "l1-find-constant"
+    ],
+    "graph.flow": [
+      "l1-flow-start",
+      "l3-paradigm-mi-build-sim"
+    ],
+    "graph.groups": [
+      "l1-groups-and-hash",
+      "l2-group-merge-and-expand",
+      "l3-paradigm-cue-window-group"
+    ],
+    "graph.hash": [
+      "l1-groups-and-hash"
+    ],
+    "graph.link": [
+      "l2-link-nodes",
+      "l2-unlink-and-rewire"
+    ],
+    "graph.patch": [
+      "l2-set-constant",
+      "l2-batch-constants",
+      "l2-unlink-and-rewire",
+      "l3-paradigm-cue-window-group",
+      "l3-paradigm-ssvep-10hz",
+      "l3-error-recovery-rewire"
+    ],
+    "graph.query": [
+      "l1-query-upstream"
+    ],
+    "graph.simulate": [
+      "l3-paradigm-cue-window-group",
+      "l3-paradigm-mi-build-sim",
+      "l3-paradigm-ssvep-10hz"
+    ],
+    "graph.unlink": [
+      "l2-unlink-and-rewire"
+    ],
+    "graph.validate": [
+      "l2-set-constant",
+      "l2-link-nodes",
+      "l2-batch-constants"
+    ],
+    "paradigm.cue_window": [
+      "l3-paradigm-cue-window-group"
+    ],
+    "paradigm.motor_imagery": [
+      "l3-paradigm-mi-build-sim"
+    ],
+    "paradigm.ssvep": [
+      "l3-paradigm-ssvep-10hz"
+    ],
+    "pins.lookup": [
+      "l0-pins-time-trigger"
+    ],
+    "rules.catalog": [
+      "l0-rules-catalog"
+    ],
+    "rules.progressive_disclosure": [
+      "l0-progressive-disclosure"
+    ],
+    "rules.section": [
+      "l0-rules-connection"
+    ],
+    "safety.atomic_write": [
+      "l2-patch-conflict-guard",
+      "l3-error-recovery-rewire"
+    ],
+    "safety.dry_run": [
+      "l2-set-constant",
+      "l2-link-nodes",
+      "l2-batch-constants",
+      "l2-unlink-and-rewire"
+    ],
+    "safety.optimistic_lock": [
+      "l2-patch-conflict-guard"
+    ],
+    "scene.entities": [
+      "l1-entities"
+    ],
+    "timing.frequency": [
+      "l3-paradigm-ssvep-10hz"
+    ]
+  }
+}

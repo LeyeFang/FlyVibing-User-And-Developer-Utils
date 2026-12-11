@@ -7,3 +7,7 @@ build/
 .venv-*
 *.whl
 tmp/
+
+# Benchy ephemeral run reports (may contain local temp paths)
+benchy/reports/
+benchy/report_*.json

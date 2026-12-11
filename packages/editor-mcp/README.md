@@ -1,6 +1,6 @@
 # engine-editor-mcp — 编辑器实时 MCP + CLI（独立发布包）
 
-把 **MyGameEngine 编辑器**的实时控制能力带给任意三方工作区里的 AI agent。
+把 **FlyVibingEngine 编辑器**的实时控制能力带给任意三方工作区里的 AI agent。
 引擎开着，agent 就能干活（编辑器未运行时工具返回明确错误，不会静默失败）。
 
 ## 三种消费形态（同一 wheel / 同一 op 注册表）
@@ -19,7 +19,7 @@
 
 ```powershell
 # 方式 1 — wheel（离线分发）
-pip install engine_editor_mcp-0.5.0-py3-none-any.whl
+pip install engine_editor_mcp-0.8.0-py3-none-any.whl
 
 # 方式 2 — 从源码安装（dev）
 pip install -e packages/editor-mcp
@@ -27,7 +27,7 @@ pip install -e packages/editor-mcp
 
 依赖：`mcp==1.10.1`、`pydantic==2.13.4`、`pydantic-settings==2.14.2`（与引擎 wheelhouse 对齐）、`Pillow`、`numpy`。
 
-工具链发行版 zip（`FlyVibing-Tools-0.5.0.zip`）内含三个 wheel 和一键安装脚本：
+工具链发行版 zip（`FlyVibing-Tools-0.8.0.zip`）内含三个 wheel 和一键安装脚本：
 解压后双击 `install.cmd`，或执行 `sh install.sh`。
 
 ## 在三方工作区启用（任意客户端）
@@ -110,7 +110,7 @@ engine-editor-cli engines                  # 发现运行中的编辑器
   "type": "stdio",
   "command": "engine-editor-mcp",
   "args": ["--profile", "lite"],
-  "env": { "MGE_ENGINE_ROOT": "C:/path/to/MyGameEngine-Python" }
+  "env": { "MGE_ENGINE_ROOT": "C:/path/to/FlyVibing-Engine" }
 } } }
 ```
 
@@ -134,7 +134,7 @@ engine-editor-cli engines                  # 发现运行中的编辑器
 
 ## 与引擎仓库的关系
 
-- 本包源码位于引擎仓库 `packages/editor-mcp/`（开发入口、独立包源码、构建器与 Skill 源）；
+- 本包源码位于工具仓 `FlyVibing-User-And-Developer-Utils/packages/editor-mcp/`（开发入口、独立包源码、构建器与 Skill 源）；
 - 协议细节见引擎仓库 `Doc/Dev/editor_live_protocol.md`；
 - 新增 op 后：引擎侧注册 → `ops.py` 加条目 → `python -m engine_editor_mcp.docgen` 重生成
   `skills/engine-editor/references/ops.md`（离线测试 `test_editor_mcp_package.py` 会校验一致性）。

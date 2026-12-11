@@ -91,4 +91,4 @@ finally:
   R1 启动点白名单 / R2 接线校验（wired + delegated）/ R3 纯逻辑层零 threading。
   新增线程 = 改白名单 + 接线，测试自动把关。
 
-> 章节归属与里程碑：`roadmap_next.md` 章 T（本协议的执行进展同步在那里）。
+> 前期章节归属与落地里程碑已归档：`Doc/Dev/archive/roadmap_next.md` 章 T。

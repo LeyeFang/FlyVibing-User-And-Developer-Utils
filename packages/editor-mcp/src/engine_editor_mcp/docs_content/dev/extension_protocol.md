@@ -229,4 +229,4 @@ graph TB
 **提交自查（核心开发者）**: grep 品牌名/扩展 id（源码+文档+测试+菜单）→ 零命中;
 内置扩展清单仅含主团队件; 新增对外提示不含具体 op 名。守卫立项: `Test/Application/Extensions/test_extension_boundary.py`（§6）。
 
-**案例档案**: `Test/_gtec_archive_20261016/README.md`（事故全记录 + 处置）。
+**案例档案**: 本地事故归档目录 `Test/_gtec_archive_20261016`（不入库，仅作历史审计对照）。

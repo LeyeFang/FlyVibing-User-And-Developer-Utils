@@ -379,6 +379,29 @@ ShowMedia 规则 (MUST):
 
 ---
 
+## Patch Ops Reference
+
+`patch --scene S --patch ops.json [--write] [--expect-hash SHA]` 与 `apply-ops --scene S --ops ops.json [--write]` 共用同一批算子 JSON 格式：顶层为算子数组 `[...]` 或 `{"ops": [...]}`（`-` 表示 stdin；默认仅 dry-run，`--write` 才校验后原子写回）。
+
+节点引用规则：支持同批 `as` 临时符号、已有 `@alias` 或裸 alias、`#id`、或图内唯一的 `node_type`；组端点写为 `["@group", "entry"]` / `["@group", "done"]`。
+
+```json
+[
+  {"op": "add_node", "type": "VarSet", "alias": "persist_name", "as": "tmp_sym", "pos": [280, 120], "props": {"mode": "pin", "var_name": "vis"}, "description": "..."},
+  {"op": "set_props", "node": "@alias", "props": {"value": 90}},
+  {"op": "link", "from": ["@src", "Result"], "to": ["@dst", "Value"]},
+  {"op": "unlink", "from": ["@old", "Result"], "to": ["@dst", "Value"]},
+  {"op": "add_group", "group_type": "cue_window", "alias": "fix_win", "params": {"clock": "trial_clock", "start": 0.5, "end": 1.5, "entity": "Cross", "visible": true}}
+]
+```
+
+- **数据线驱动提示**：当用上游数据连线驱动 `VarSet.Value` 或 `TimeTrigger.Time` 时，必须把对应节点的 `props.mode` 设为 `"pin"`（默认 `"manual"` 会忽略输入引脚只读常量）。
+- 其余可用算子：`remove_node`、`set_alias`、`set_description`、`set_pos`、`set_group_meta`、`set_group`、`merge_group`、`ungroup_group`、`delete_group`；组模板见 `groups` 命令。
+- `ScalarMath` accepts `operation: "sum"|"sub"|"mul"|"div"` (`add`/`subtract`/`multiply`/`divide` aliases ok), data pins `In_0`, `In_1` -> `Result`; `TimeTrigger(mode="pin", timer="")` compares global elapsed vs `Time` pin and automatically re-arms whenever `Time` increases (drift-free periodic SSVEP toggles).
+- `VarGet`/`VarSet` (`var_name` prop or `Name` pin) and `EntityGet` (`entity_name` prop or `Name` pin) work via props or `StringConst` pins; `entities` accepts `<scene>` or `--scene <scene>`.
+
+---
+
 ## build_graph Spec
 
 `build_graph`（MCP）/ `build`（CLI）从**实验描述 spec** 自动生成整张图（OnGameStart
@@ -411,6 +434,9 @@ ShowMedia 规则 (MUST):
 - `pulse`（可选）: `{count, interval, timer, parallel_addr, serial_port, encode}` — 50ms 发送循环;
 - `entities[]` 先 spawn 后统一隐藏，由 phases 显隐控制；seed 链固定串在 OnGameStart 上;
 - CLI 等价: `python -m flyvibing_node_editor.cli build --spec spec.json --out graph.json`（--out 落盘只回摘要）。
+- `"parallel"` in `branches` is optional (omit when `"pulse": null` for pure visual/offline simulation).
+- `entities` must match scene entity names; `trial` starts at `1`, increments at `trial_end`, and resets `timer` to `-0.02` until `trial > trials`; `init_delay` initializes `timer` to `-init_delay`.
+- CLI build + write + verify: `build --spec spec.json --out graph.json`, then `apply --scene <scene> --graph graph.json` (writes directly, no `--write`), followed by `flow --scene <scene> --event OnGameStart --json` and `simulate --scene <scene> --seconds 2 --fps 60 --var trial`.
 
 ---
 

@@ -1,9 +1,9 @@
 ---
 name: engine-editor
-description: "控制正在运行的 MyGameEngine 编辑器：创建/修改场景与实体、编辑与校验节点图、运行 PIE、抓帧截图、打开工程。Use when the user asks to build or edit experiment scenes in the engine, wire/validate node graphs, run or screenshot the editor, or AI-generate an engine project. 通道: engine-editor-cli（终端首选，省 token）或 engine-editor-live MCP（lite 档: engine_help / engine_call / engine_batch / engine_validate_graph / engine_capture / engine_launch）。"
+description: "控制正在运行的 FlyVibingEngine 编辑器：创建/修改场景与实体、编辑与校验节点图、运行 PIE、抓帧截图、打开工程。Use when the user asks to build or edit experiment scenes in the engine, wire/validate node graphs, run or screenshot the editor, or AI-generate an engine project. 通道: engine-editor-cli（终端首选，省 token）或 engine-editor-live MCP（lite 档: engine_help / engine_call / engine_batch / engine_validate_graph / engine_capture / engine_launch）。"
 ---
 
-# Engine Editor 实时控制（MyGameEngine）
+# Engine Editor 实时控制（FlyVibingEngine）
 
 用 CLI 或 MCP 操作**正在运行的编辑器**（127.0.0.1:8977 回环；所有操作与人工点击等价）。
 
@@ -35,7 +35,7 @@ OnGameStart ──exec──> EntitySpawn(template=<实体名>)
 
 - **CLI 优先**：`engine-editor-cli ops --json` / `help <op>`；任意终端型 agent 可用，未使用时常驻成本为 0。
 - **MCP 可选**：lite 档 6 个元工具；full 档 45 个旧 `editor_*` 工具 + `engine_launch`。
-- **规模**：80 个核心 op（不含内部 op）；完整参考 `references/ops.md`（docgen 生成）。
+- **规模**：82 个核心 op（不含内部 op）；完整参考 `references/ops.md`（docgen 生成）。
 - **纪律**：先索引后内容；大输出落盘再局部读；多步操作合并成 `batch` / `exec`。
 <!-- flyvibing:onboarding:end -->
 

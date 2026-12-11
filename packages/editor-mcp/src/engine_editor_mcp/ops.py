@@ -351,6 +351,13 @@ OPS: dict[str, OpSpec] = {o.name: o for o in [
     # ── extension（扩展体系: 增量扫描发现 ext.<id>.* 扩展 op） ──
     OpSpec("extension.list", "extension", "扩展列表+状态+扩展 op（ext.<id>.* 在此发现）",
            detail="扩展 op 为运行期增量注册（不在本静态表中）— 用 extension.list 获取当前清单。"),
+    OpSpec("extension.docs", "extension",
+           "读取加载时注入的扩展文档（渐进披露：省略 id → L0 索引；给 id [topic] → L1 详情）",
+           (Param("id", "str", False, "扩展 id（如 bci / virtual / device）；省略返回 L0 总索引"),
+            Param("topic", "str", False, "单篇文档主题名（如 node_rules / agent），需配合 id")),
+           detail="统一暴露扩展 manifest `docs`、`AGENT.md`、`ctx.docs` 与节点包 `rules`；"
+                  "默认 L0 只返回摘要、when_to_use 与 topic 目录，避免把扩展文档灌爆上下文。",
+           example="   # L0 索引\nid=bci   # L1 全量\nid=bci topic=node_rules   # 单 topic"),
     OpSpec("extension.python", "extension",
            "读/写扩展解释器（manifest `python` 协议）— 给 path 即覆盖并立即生效",
            (Param("id", "str", True, "扩展 id（如 device）"),
@@ -364,6 +371,13 @@ OPS: dict[str, OpSpec] = {o.name: o for o in [
            (Param("id", "str", True, "扩展 id（如 sigproc）"),)),
     OpSpec("extension.disable", "extension", "停用扩展（on_disable/on_unload + 注销其全部 ops）",
            (Param("id", "str", True, "扩展 id"),)),
+    OpSpec("extension.reload", "extension",
+           "热重载单个扩展（卸载清理 sys.modules/pack/widget → 重读 manifest → 重新装载；PIE 运行时拒绝）",
+           (Param("id", "str", True, "扩展 id（如 virtual / my_ext）"),
+            Param("force", "bool", False, "跳过 manifest reload.allow=false 与原生二进制告警（默认 false；PIE 运行时始终拒绝）")),
+           detail="单窗口迭代开发入口；返回 `{id, reloaded, status, version, elapsed_ms, "
+                  "purged_modules, rehydrated_nodes, panel_state, ops, orphaned_threads, warnings, error}`。",
+           example="id=sigproc"),
     # ── settings（编辑器全局设置; 与 Settings 面板同一单点 EditorSettings） ──
     OpSpec("settings.get", "settings", "读取编辑器设置（省略 key = 全量; UI: Settings 面板 Common 页）",
            (Param("key", "str", False, "如 ui.font_scale / ui.language"),)),

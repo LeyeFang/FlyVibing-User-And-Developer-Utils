@@ -85,6 +85,7 @@ def build_experiment_graph(experiment_spec: dict) -> dict:
     # Pulse
     pulse_tt = None
     pulse_entry = None
+    pulse_addr = 0x3FF8
     if has_pulse:
         p_spec = experiment_spec["pulse"]
         pulse_count = p_spec.get("count", 80)

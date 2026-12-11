@@ -3,7 +3,7 @@
 > **读者**：为引擎编写 **扩展（Extension）** 的社区开发者 —— 引擎团队以外的开发者，
 > 以及**无上下文的 AI agent**（本区文档自包含：开发扩展**不需要**阅读 `Doc/Dev/` 内部协议）。
 >
-> 当前项目名 `MyGameEngine-Python` 为临时名，改名计划见 `../Dev/rebrand_plan.md`。
+> 产品名：`FlyVibingEngine`（引擎仓 `FlyVibing-Engine`，配套工具仓 `FlyVibing-User-And-Developer-Utils`）。
 
 ---
 
@@ -27,7 +27,7 @@
 | 扩展 | 目录（本仓库） | 状态 | 示范内容 |
 |---|---|---|---|
 | SignalProcess | `Application/Functions/SignalProcess/` | skeleton（可装载） | 最小 extension.py + `ext.sigproc.info` op 注册 |
-| SerialParallelDevice | `Application/Functions/SerialParallelDevice/` | v0.2.0 | **官方完整示例**：独立监视面板 + 逻辑设备名（`@alias` 跨机器）+ `ext.device.*` ops 八件套 + 面板↔场景同步 |
+| SerialParallelDevice | `Application/Functions/SerialParallelDevice/` | v0.7.0 | **官方完整示例**：独立监视面板 + Device Manager + 逻辑设备名（`@alias` 自持台账）+ USB 自动重绑 + `ext.device.*` ops + NodePack + 面板↔场景同步 |
 | VirtualDevice | `Application/Functions/VirtualDevice/` | v0.1.0 | **设备族面板模板（官方示例）**：watch/record 分离 + 实时示波器 + 显示滤波（因果 IIR）+ `ext.virtual.*` 九件套 + 设置持久化; 厂商复制指南见其 README |
 | BCIAlgorithm | `Application/Functions/BCIAlgorithm/` | partial | FBCSP/CCA 算法资产迁移规划 |
 
@@ -56,7 +56,7 @@
 
 ---
 
-## 文档地图（本区）
+## 5. 文档地图（本区）
 
 | 文档 | 内容 |
 |---|---|
@@ -66,3 +66,5 @@
 | `../dev/imgui_api` | **控件目录**（生成物）：按用途归类的 imgui-bundle 接口、返回形状、`##` 作用域、flag 速查、宿主侧禁用清单 |
 | `node_development.md` | **节点开发指南**：`NodePackRegistry`、node_pack.py、pins/fields、evaluator、发现与校验 |
 | `example_development.md` | **Example 开发指南**：场景 + 节点图 + README + PIE/干跑/导出验收 |
+| `paths_and_macros.md` | **路径与宏**：默认 `output/`、`<OutputRoot>`/`<ProjectRoot>`/`<GameRoot>`/`<EngineRoot>`、`ctx.paths` 与导出行为 |
+| `extension_dependencies.md` | **扩展依赖契约（`python.runtime`）**：`engine` / `bundle` / `none` 声明、导出校验与成品 probe |

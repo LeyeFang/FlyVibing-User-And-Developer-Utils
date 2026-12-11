@@ -4,8 +4,8 @@
 > 可复现验证 + 可导出成品），使用工具仓现有接口，不修改引擎核心。
 >
 > 当前官方示例：`Examples/MI`（MI 左右手范式）与 `Examples/RestingState`（睁眼/闭眼静息态）。
-> 本文是面向工具使用者的构建流程；引擎内部的 Examples 进度板见
-> `Doc/Dev/examples_plan.md`。
+> 本文是面向工具使用者的构建流程；历史构建进度板已归档至
+> `Doc/Dev/archive/examples_plan.md`。
 
 ## 1. Example 的交付物
 
@@ -114,6 +114,23 @@ def on_load(self, ctx):
   注册时会被菜单忽略，避免出现两份同名示例。
 - 扩展示例是**本机运行时资产**：不要把 `export:false` 扩展的示例放进主线 `Examples/`，
   也不要指望它进入安装包；跨机器交付走 `project.export` 游戏包或单独分发扩展。
+
+### 1.3 多级目录与级联菜单组织（§6.5）
+
+当官方或扩展携带较多示例工程时，可直接按子目录分类存放，宿主会自动构建 `File ▸ Open Example` 级联子菜单：
+
+```text
+<examples_root>/
+  <Category>/
+    <SubCategory>/
+      <Project>/
+        <Project>.myproj
+        scenes/*.scene
+```
+
+- **叶节点判定与防下钻**：包含 `.myproj` 的子目录直接视为示例叶节点渲染，不再继续向 `Assets/`、`scenes/`、`output/` 等内部目录扫描；仅包含子目录、自身不含 `.myproj` 的非空目录渲染为级联子菜单。
+- **单层扁平兼容**：传统的 `<root>/<Project>/<Project>.myproj` 仍直接平铺在当前层级显示，不会多包一层冗余菜单；多个示例根下的同名分类目录会在同层级自动合并。
+- **深度上限与过滤**：最大目录递归深度为 **4 层**；空目录、`.` 开头隐藏目录、`.venv*` / `.git` / `__pycache__`（`VendorDirs`）以及 `dist` / `output` / `build` / `_runs` 自动跳过；未启用扩展底部的「N 个示例（扩展未启用）」计数同步使用相同的递归统计规则。
 
 ## 2. 推荐构建顺序
 

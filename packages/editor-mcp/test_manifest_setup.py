@@ -50,8 +50,10 @@ def test_engine_manifest() -> None:
     m = engine_cli.build_manifest()
     check("schema", m.get("schema") == "engine-cli/manifest/v1")
     check("ops non-empty", len(m.get("ops") or []) > 50, str(len(m.get("ops") or [])))
-    check("commands include setup/ops", {"ops", "setup", "validate"} <=
+    check("commands include setup/ops/reload", {"ops", "setup", "validate", "reload"} <=
           {c["name"] for c in m.get("commands") or []})
+    check("ops include extension.reload",
+          "extension.reload" in {o["name"] for o in m.get("ops") or []})
     validate = next(o for o in m["ops"] if o["name"] == "graph.validate.start")
     params = {p["name"] for p in validate["params"]}
     check("validate.start exposes dt/realtime", {"dt", "realtime", "allow_long"} <= params,

@@ -39,7 +39,7 @@ Resource/Shaders/Builtin/
 
 1. **注册**：`ResourceManager.DEFAULT_SHADER_NAME` / `DEFAULT_SHADER_FILE`（zip 顺序 → `shader_id` 1..N）。
    新增内置 shader = 两个列表各加一项；**顺序即 id，插队会移位所有后续 id**。
-2. **解析**：`Resource/_resource_utils.py: parse_shader_files()` — 正则提取 `uniform <type> <name>`
+2. **解析**：`Application/Resource/_resource_utils.py`（`parse_shader_files()`）— 正则提取 `uniform <type> <name>`
    （含数组/初始化式）→ `uniforms_name_type`（名 → GLSL 类型），**同时**读取声明旁的 `//!` 注解
    → `uniform_specs`（名 → `UniformSpec`，见 §6.1）。返回值是 6 元组，最后一项是 spec 表。
 3. **保留 uniform 黑名单**（`_RESERVED_UNIFORMS`，同文件）：
@@ -333,7 +333,7 @@ fallback 钉死 OFF（回退用例单独开关）；面光源均摆在**发光�
 | 材质 0 哨兵 | 旧 `.mat` 的 `uShininess=0` 靠 GLSL 回落 | S2：加载时归一 |
 | 光照无阴影 | 平面光/点光均不产 shadow map | roadmap P2/P3 |
 | SPIR-V 旁路仅 Vulkan 实验 | GL 路径永远用 GLSL 源 | — |
-| 运行期注入仅 GL 后端 | `_inject_runtime` 在 `OpenGLEntities`；Vulkan/ZenGL 实验后端未接 → 那边 SSVEP 仍静态 | 启用对应后端时补 |
+| 运行期注入仅 GL 后端 | `_inject_runtime` 在 `OpenGLEntities`；Vulkan 冻结后端未接（ZenGL 已于 2026-11-15 移除） → 那边 SSVEP 仍静态 | 启用对应后端时补 |
 
 ---
 
@@ -370,7 +370,7 @@ fallback 钉死 OFF（回退用例单独开关）；面光源均摆在**发光�
 ## 12. 交叉引用
 
 - `rendering_protocol.md` — 架构 / 命令 / **§7 渲染目标(RT)** / **§8 光照体系**（运行链路）/ 验证体系
-- `roadmap_next.md` 章 G — 能力差距与优先级
+- `Doc/Dev/archive/roadmap_next.md` 章 G — 历史能力差距与优先级
 - `content_schema_plan.md` — S1–S5 迁移路线（本文 §6.1 是其 S1 落地）
 - 测试：`test_vertex_layout.py`（布局快照）· `test_gl_pixels.py`（Basic 行为）·
   `test_gl_lighting.py`（光照数值）· `test_material_isolation.py`（材质隔离）·

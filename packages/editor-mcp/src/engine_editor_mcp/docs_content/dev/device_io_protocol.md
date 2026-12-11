@@ -74,8 +74,8 @@
     `TimeTrigger(mode=manual, time=N)` 挂在 `OnFrameUpdate` 链上（同 `TrainFBCSP`
     的硬约束，见 `bci_algorithm_protocol.md` §4）。旧场景里的 `TimeDelay` 节点加载时
     会被保留并告警，需手动改成上述链路。
-  - 扩展自带同构节点：`ext.gtec.SaveData`（Gtec 扩展，v0.10.1）= 同一套语义/引脚，
-    便于扩展示例在本地闭环（`Doc/VIRTUAL_DEVICE_FROZEN.md`）。
+  - 扩展可按同一套语义注册同构 `SaveData` 节点（虚拟设备规范见
+    `Application/Functions/VirtualDevice/HANDOFF.md`）。
   - 保存后再读 `GetData`，可用文件 `TRIG` 列与矩阵末行互证；**注意**矩阵末行是
     由事件**重建**的 10 ms 脉冲（非硬件原列），码值与上升沿一致、**脉冲宽度允许不同**。
     另：模拟器在 `trigger_every_s=0` 时**不产生**附加触发列，落盘只有 `channels` 列。
@@ -266,7 +266,7 @@ encode(14,   "string", prefix="20,", suffix=";")   # b'20,14;\n'
 | 层 | 写在哪 | 内容 | 谁负责 |
 |---|---|---|---|
 | L1 逻辑设备名 | 场景节点 `props.port = "@mibox"` | 与机器无关的**实验设计** | 场景作者（写一次，跨机器不变） |
-| L2 物理端点 | `%APPDATA%/MyGameEngine/devices.json`（`MGE_DEVICES_FILE` 可覆盖 — 测试沙箱） | 本机上 `@mibox` **当前**是哪个 `COMx@baud` | 每台机器绑一次（面板 / agent） |
+| L2 物理端点 | `%APPDATA%/FlyVibingEngine/devices.json`（`FVE_DEVICES_FILE` / 旧 `MGE_DEVICES_FILE` 可覆盖；旧目录自动迁移） | 本机上 `@mibox` **当前**是哪个 `COMx@baud` | 每台机器绑一次（面板 / agent） |
 
 - 注册表实现: **归扩展** `SerialParallelDevice/device_registry.py` —— 原子写（tmp+replace）、
   线程锁、损坏文件容错为空表；名称 `^[A-Za-z][A-Za-z0-9_.-]{0,31}$`；字段

@@ -1,124 +1,51 @@
-# 从零做一个实验：完整教学
+# 从零做出一个实验：新手教学
 
-> 目标读者：**实验设计者**（不写引擎代码）。你只需要：装好的 FlyVibingEngine + 一个 AI agent
-> （VS Code Copilot / Codex / Claude Code / 任何能跑命令或 MCP 的客户端）+ 一个空工作区。
->
-> 走完本教学，你的工作区里会得到和官方范式示例一致的两样东西：
-> - `project/` —— **实验设计**（场景 + 节点图，可进版本库、可反复改）
-> - `rst/` —— **成品**（含运行时，双击 `run_game.cmd` 就能被试跑）
->
-> 官方示例可对照：`Paradigm/project/MI-SSSEP` 与 `Paradigm/rst/MI-SSSEP`。
+> 面向**神经科学 / 神经工程实验设计者**。本教程只讲**你需要亲手做的步骤和核心思路**，把协议、命令参数和配置细节都收在文末入口，不打断上手节奏。
 
 ---
 
-## 0. 三个概念（先分清，后面就不迷路）
+## 第一步（5 分钟，纯手动）：打开内置示例并导出第一份成品
 
-| 东西 | 是什么 | 谁需要 |
-|---|---|---|
-| **引擎（编辑器）** | 你看到的窗口：摆场景、连节点图、跑预览、导出 | 你要装（安装包）或开发者用源码启动 |
-| **你的工作区** | 一个空文件夹，放**实验设计**与**成品**，以及给 agent 的说明 | 你自己建 |
-| **工具链（本仓库）** | 让 agent 能"替你操作引擎"的桥：`editor-mcp`（实时）+ `node-editor`（离线）+ `extension-kit` | 装一次，工作区里用 |
+先自己看清“编辑实验”和“发给被试机运行”的体验差别：
 
-**你不需要**：装 Python、装 uv、配虚拟环境 —— 引擎自带运行时；本仓库的安装走 pip/wheel。
+1. **安装并启动 FlyVibingEngine**：运行安装程序 `FlyVibingEngine-Setup-*.exe`，安装后从开始菜单打开编辑器。
+2. **打开官方范式示例**：在顶部菜单点 **File ▸ Open Example**，选 **SSVEP** 或 **MI** 看看示例场景与节点图长什么样。
+3. **预览试跑**：点工具栏 **Play** 在编辑器内预览刺激效果；按 **Esc** 即可确认并退出预览。
+4. **保存与导出到自己的实验文件夹**（例如 `D:\Experiments\MyParadigm`）：
+   - 点 **File ▸ Save Project As…** 存一份**设计工程**到 `project\`（体积很小，方便你随时回炉修改、用 Git 备份）；
+   - 点 **File ▸ Export** 导出**独立成品**到 `rst\`。
+
+> **做到这一步，你就分清了两样东西**：改范式只改 `project\`；要把实验带到其他实验台机，只拷 `rst\` 文件夹过去，**双击里面的 `run_game.cmd` 就能脱离编辑器运行**，数据会自动落进 `output\`。
 
 ---
 
-## 1. 准备
+## 第二步（用 Agent 协同搭自己的实验）
 
-1. **装引擎**：跑 `FlyVibingEngine-Setup-*.exe`（默认装到 `%ProgramFiles%\FlyVibingEngine`，开始菜单有快捷方式）。
-2. **建工作区**：例如 `D:\Experiments\MyParadigm`，用 VS Code 打开它。
-3. **确认引擎能启动**：开始菜单 → FlyVibingEngine，看到编辑器窗口（状态栏/控制台出现
-   `Editor command server on 127.0.0.1:8977` 就是就绪）。
-   也可以让 CLI 直接启动并握手：`engine-editor-cli launch --port auto --language zh`
-   （多 agent 时每个 agent 用自己的端口；`engine-editor-cli engines` 可查看）。
+FlyVibingEngine 原生面向 **Agent 协同研发**：既可以通过配套工具接入你常用的外部 AI 助手，未来也将与编辑器**内置 Agent 工作空间**并存——你可以挑自己顺手的协作方式：
 
-## 2. 把工具链接进你的工作区（三选一）
+1. **准备环境与工作区**：按安装说明装好 `FlyVibing-Tools` 并为你的实验文件夹启用助手支持（安装与客户端接入步骤见文末参考，完成后重载一次 IDE 窗口）。
+2. **保持编辑器打开**，用自然语言对 AI 助手描述你的实验需求，例如：
+   > “在当前工作区帮我做一个左右手运动想象范式：左右两类提示随机各出现 30 次，每次提示显示 2 秒、间隔 4 秒。先搭好场景与节点图并跑预览给我看效果，确认后再保存设计工程到 `project/` 并导出成品到 `rst/`。”
+3. **直观验收**：看 AI 搭好的节点图与预览截图；如果不满意，继续用人话让它微调参数、时间线或提示样式，满意后让它导出独立成品。
 
-**A. 最省事：让 CLI 自己装配（推荐）**
+---
 
-```text
-# Windows：解压 FlyVibing-Tools-0.6.0.zip 后双击 install.cmd
-# 或从本仓库 wheel/ 安装：
-pip install engine-editor-mcp
-engine-editor-cli setup --workspace D:\Experiments\MyParadigm --target auto
-```
+## 第三步（上实验机前的 3 个习惯）
 
-`setup` 默认 `auto`：检测 `.vscode` / `.claude` / `.cursor` / `.github`，写入对应 MCP 配置，
-并生成 `AGENTS.md` 通用入口（带 `flyvibing:begin/end` 标记，不覆盖你已有内容）。
-不确定客户端路径时用 `--print` 只打印片段：
+1. **上台机前先双击 `run_game.cmd` 实机走查一遍**：确认全屏/窗口表现、刺激节奏与按 `Esc` 安全退出均符合预期。
+2. **硬件端口用“逻辑设备名”，不要写死端口号**：在实验里填入类似 `@mibox` 的逻辑名称；换一台实验电脑后，插上硬件并在硬件扩展面板点一次 **Bind current port** 绑定即可，不必修改任何节点图。
+3. **实验数据默认落在 `output/`**：保存实验记录使用相对输出路径或路径宏，不要把某台开发机上的本机路径写进实验里。
 
-```text
-engine-editor-cli setup --workspace D:\Experiments\MyParadigm --target claude --print
-```
+---
 
-**B. 用 MCP 客户端手动加**
+## 技术细节与进阶参考（按需查阅）
 
-不同客户端的顶层 key 不同，不要混用：
+本教程刻意略去了所有底层参数与命令细节，需要精确查阅时按场景点下面入口即可：
 
-```json
-// VS Code: .vscode/mcp.json
-{ "servers": { "engine-editor-live": { "type": "stdio",
-  "command": "engine-editor-mcp", "args": ["--profile", "lite"] } } }
-
-// Claude Code / Cursor: .mcp.json 或 .cursor/mcp.json
-{ "mcpServers": { "engine-editor-live": {
-  "command": "engine-editor-mcp", "args": ["--profile", "lite"] } } }
-```
-
-**C. 只用命令行的 agent**（不需要 MCP）：让 agent 读工作区的 `AGENTS.md`，
-或把 `skills/engine-editor/SKILL.md` 放进对应 skill 目录；CLI 本身零常驻成本。
-
-> 三种方式可以叠加。核心是：**让 agent 知道有一台在跑的编辑器可以被命令行/MCP 操作**；
-> CLI 是通用层，MCP/Skill 只是适配层。
-
-## 3. 给 agent 说需求
-
-打开引擎（保持运行），在工作区里对 agent 这样说就够了 —— 例如：
-
-> "我要做一个左右手运动想象的实验范式：左右两种提示随机出现各 30 次，每次提示显示 2 秒、
-> 间隔 4 秒。请用引擎搭好场景与节点图，跑起来给我看，然后导出设计工程和成品到我这个工作区。"
-
-agent 会自己完成：读规则 → 在编辑器里建实体/节点图 → 起 PIE 预览/截图 → 保存工程 → 导出。
-
-## 4. 你会得到什么
-
-```
-D:\Experiments\MyParadigm\
-├── micue/                     ← 导出 ①：实验设计（可选名字）
-│   ├── MyParadigm.myproj
-│   └── scenes\*.scene
-└── rst/                        ← 导出 ②：成品（含 runtime）
-    ├── MyParadigm.myproj
-    ├── scenes\*.scene
-    ├── run_game.cmd            ← 双击即被试跑
-    └── output\                 ← 实验数据落这里
-```
-
-- **设计包**（`project/`）：小、可进 git、换机器只要重新导出；改实验就改它。
-- **成品包**（`rst/`）：自带 Python 运行时与全部依赖，**目标是"拷到实验机双击就能跑"**，
-  不需要对方装任何环境。
-
-导出仍用同一个编辑器：**File ▸ Export**，或让 agent 调 `project.export`。
-
-## 5. 一台机器换另一台（设备/端口）
-
-实验常要接设备（串口、脑电）。设计里**不要写死 `COM3`**，写**逻辑设备名** `@mibox`：
-
-1. 新机器上插好设备，打开引擎 → 扩展 **Device (Serial/Parallel)** 面板 → Device names 段 →
-   选当前端口 → **Bind current port**（名字填 `mibox`）。
-2. 场景里 `@mibox` 自动生效；没绑定时引擎会**明确报错并告诉你怎么绑**（不会静默发错端口）。
-
-## 6. 常见问题
-
-| 症状 | 原因 / 怎么办 |
+| 你需要的细节 | 去哪看 |
 |---|---|
-| agent 说"编辑器未运行" | 先启动引擎；确认控制台有 `127.0.0.1:8977` |
-| `engine-editor-cli` 找不到命令 | 没装 wheel：`pip install flyvibing-editor-mcp`（或把 `packages/editor-mcp` 的 wheel 装上） |
-| agent 不认得这些命令 | skill 没进工作区：跑一次 `engine-editor-cli setup --workspace <你的工作区>` |
-| 导出的成品在别的机器打不开设备 | 那台机器没绑定逻辑设备名（见 §5） |
-| 端口 8977 被占 | 用 Settings ▸ Common ▸ Port，或 `engine-editor-cli launch --port auto`；手动时设 `MGE_EDITOR_MCP_PORT=<别的端口>`，重启引擎与客户端 |
-
-## 7. 想改引擎/写扩展？
-
-那是另一条路（源码开发）：需要 Python 环境与 uv，见引擎仓库的开发者快速开始与本仓库的
-`packages/extension-kit/README.md`（扩展审查 + 无头测试）。**普通做实验不需要这一步。**
+| 引擎核心心智模型、6 个内置示例说明 | 引擎仓库 `Doc/User/getting_started.md` |
+| 离线安装器参数（`--offline` / `--workspace` / `PATH`） | [`packaging/README-INSTALL.md`](../packaging/README-INSTALL.md) |
+| 外部 CLI / MCP 客户端配置、端口协商与排错 | [`packages/editor-mcp/README.md`](../packages/editor-mcp/README.md) · 引擎仓库 `Doc/User/editor_mcp_guide.md` |
+| 离线节点图命令行、`query`/`patch`/`simulate` 模拟探针 | [`packages/node-editor/README.md`](../packages/node-editor/README.md) |
+| 自己写硬件驱动、BCI 算法、界面或节点扩展 | [`docs/DEVELOPMENT_GUIDES.md`](DEVELOPMENT_GUIDES.md) · [`packages/extension-kit/README.md`](../packages/extension-kit/README.md) |

@@ -3,7 +3,7 @@
 > 改 `Application/Core/Media/**`（MediaSystem）、`MediaPlayer` 组件、
 > `ShowMedia` 节点、`TextureUpdateCommand` 链前必读。
 > **v2 决议（2026-10-06，用户）**：编辑器编辑只是模板；PIE 唯一由 GameRuntime 控制；
-> 只有节点编辑器合理建图才生效。蓝图与依赖选型见 `roadmap_next.md` 章 M。
+> 只有节点编辑器合理建图才生效。前期蓝图与依赖选型已归档至 `Doc/Dev/archive/roadmap_next.md` 章 M。
 
 ---
 

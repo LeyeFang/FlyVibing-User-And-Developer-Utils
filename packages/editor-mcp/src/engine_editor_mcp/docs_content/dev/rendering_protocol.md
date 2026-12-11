@@ -1,7 +1,7 @@
 # rendering_protocol.md — 渲染器开发协议（验证体系 + 开发规范）
 
 > 改 `Application/Core/Renderer/**`、`Resource/Shaders/**`、渲染命令/材质/纹理上传路径前必读。
-> 本协议由「渲染验证体系」章建立（2026-10-06）；能力差距与优先级见 `roadmap_next.md` 章 G。
+> 本协议由「渲染验证体系」章建立（2026-10-06）；历史能力差距与里程碑归档在 `Doc/Dev/archive/roadmap_next.md` 章 G。
 > 规则来源：全部经 **core 测试 + GL 像素测试 + 实机 e2e** 验证（本文件 §4/§5）。
 
 ---
@@ -11,10 +11,10 @@
 | 后端 | 状态 | 说明 |
 |---|---|---|
 | **OpenGL** (`Renderer/OpenGL/`) | **一等公民 / 唯一生产路径** | 编辑器强制（`EntryPoint: renderer_type='OpenGL'`，GL 4.4 core）；PIE 默认；本协议所有规范针对它 |
-| ZenGL (`Renderer/ZenGL/`) | 实验（mixin 架构保留） | 依赖 `zengl` 包；**无任何回归覆盖** —— 改公共层（Renderer 基类/命令/VertexLayout）时以 OpenGL 行为为准，ZenGL 不保证同步 |
-| Vulkan (`Renderer/Vulkan/`) | 实验 | `*.spv` 旁路存在；无回归覆盖 |
+| Vulkan (`Renderer/Vulkan/`) | 冻结 / 不维护（WIP） | `*.spv` 旁路存在；无回归覆盖；1.2 路线已决策不做（见 `roadmap_1.2.md §5`） |
 | `Test/RHI/` | **遗留** | 旧 RHI 架构验证台（自带渲染器拷贝），不在 runner 范围 —— 参考价值有限，勿从此处拷贝代码 |
 
+> ZenGL 后端已于 2026-11-15 彻底移除（见 `roadmap_1.2.md §0.4`）。
 > 新增后端 = 实现 `Renderer` + `RenderResourceManger` 抽象，并提供 `_get_renderer_class` 分支；
 > 在此之前，公共层改动**只需保证 OpenGL 路径**。
 
@@ -102,7 +102,7 @@ Engine._render_loop (渲染线程)
 ### 3.1 新增 RenderCommand（4 步）
 
 1. `RenderCommand.py`：dataclass + `execute(renderer)` 只调用渲染器已有语义的方法（不写 GL）。
-2. `Renderer` 子类补桥接（OpenGL 必须；ZenGL 可选）。
+2. `Renderer` 子类补桥接（OpenGL）。
 3. `Test/Application/Renderer/test_render_commands.py`：加 dispatch 断言 + 更新命令计数（现 16）。
 4. 若命令来自 Editor/Gizmo：调用方按「主线程 enqueue」。
 
@@ -195,7 +195,7 @@ Editor 侧只产纯数据 `overlay_drawable_struct`（含 layout/blend/cull/dept
 | 3 | 实体绘制无混合/排序（透明不支持）；逐实体 uniform 上传（无 UBO/合批） | **混合+排序已交付**（P1: Material.blend + painter；测试锁定）；UBO/合批仍缺（P2） |
 | 4 | 无 MSAA（窗口无 GLFW_SAMPLES 提示）；无 sRGB/色彩管理 | 记录为能力差距（P2/P3） |
 | 5 | `registered_overlays`（基类字段）未被 OpenGL 后端使用——真身为 `_resources._overlay_gpu_resources` | `renderer.snapshot` 已按真身读取；协议化记录 |
-| 6 | `Test/RHI/` 为遗留验证台（自带渲染器拷贝）；`Renderer/Vulkan|ZenGL` 无回归覆盖 | 记录：公共层改动只保 OpenGL |
+| 6 | `Test/RHI/` 为遗留验证台（自带渲染器拷贝）；`Renderer/Vulkan` 已冻结且无回归覆盖（ZenGL 已于 2026-11-15 移除） | 记录：公共层改动只保 OpenGL |
 | 7 | **内置材质被污染**：`_ensure_unique_material` 旧逻辑在「内置 Default 恰好只剩 1 个引用者」时就地修改共享模板（live 演示逮到：默认 Cube 改用 DefaultLit 后，新实体编辑污染 Default + 克隆继承脏 blend） | **已修复**（内置永远先克隆 + 克隆体除名 builtin_name）+ `test_material_isolation` 锁定 |
 | 8 | **切 shader 重置材质参数**：`set_new_shader` 按新表重建 `uniforms_data`（颜色等全丢）——判定为**约定**（防御性重建），编辑器路径须「先切后设」 | 记入 `shader_protocol.md` §6 + gl_lighting 用例注 |
 | 9 | GL 对象名复用：删除后 `glGenFramebuffers` 可能返回同名句柄 | RT 重建测试改为「记录被替换」断言；GL 语义记录 |
@@ -253,8 +253,8 @@ Editor 侧只产纯数据 `overlay_drawable_struct`（含 layout/blend/cull/dept
 
 ## 9. 能力矩阵（概要）
 
-对齐基准 = learnopengl.com「现代仍常用」子集（非商业引擎对标）。**详表与优先级见
-`roadmap_next.md` 章 G**。摘要：已具备 = 上下文/着色器/纹理/变换/两种相机/深度/拾取 FBO/
+对齐基准 = learnopengl.com「现代仍常用」子集（非商业引擎对标）。**详表与历史演进已归档至
+`Doc/Dev/archive/roadmap_next.md` 章 G**。摘要：已具备 = 上下文/着色器/纹理/变换/两种相机/深度/拾取 FBO/
 高亮后处理/overlay/抓帧 + **实体混合(透明)+排序** + **离屏 RT(FBO) 通用化** + **基本光照
 （环境光+至多4平面光+至多4点光, Blinn-Phong, normal 启用）**；主要缺口 = MSAA、UBO/合批、阴影、
 立方体贴图/天空盒、实例化、模型导入扩展、sRGB 管理。

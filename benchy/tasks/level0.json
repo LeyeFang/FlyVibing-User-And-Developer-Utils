@@ -1,0 +1,101 @@
+[
+  {
+    "id": "l0-schema-manifest",
+    "level": 0,
+    "capabilities": ["cli.manifest", "cli.schema"],
+    "prompt": "查看节点图 CLI 的命令清单，确认 patch/query/simulate 各自的数据契约。",
+    "oracle": [
+      {"id": "schema", "argv": ["schema"]}
+    ],
+    "verify": [],
+    "checks": [
+      {"result": "schema", "type": "json_eq", "path": "schema", "value": "flyvibing-node-editor/manifest/v1"},
+      {"result": "schema", "type": "json_any_match", "path": "commands", "match": {"name": "patch"}},
+      {"result": "schema", "type": "json_any_match", "path": "commands", "match": {"name": "query"}},
+      {"result": "schema", "type": "json_any_match", "path": "commands", "match": {"name": "simulate"}}
+    ],
+    "acp_checks": [
+      {"type": "answer_contains_all", "groups": [["flyvibing-node-editor/manifest/v1", "manifest"], ["patch"], ["query"], ["simulate"]]}
+    ],
+    "budget": {"calls": 2, "stdout_bytes": 30000, "seconds": 15}
+  },
+  {
+    "id": "l0-rules-catalog",
+    "level": 0,
+    "capabilities": ["rules.catalog"],
+    "prompt": "先看 rules 目录，找出连接规则和 build_graph spec 对应的小节名称。",
+    "oracle": [
+      {"id": "rules", "argv": ["rules"]}
+    ],
+    "verify": [],
+    "checks": [
+      {"result": "rules", "type": "stdout_contains", "values": ["Connection Rules", "build_graph Spec"]}
+    ],
+    "acp_checks": [
+      {"type": "answer_contains_all", "groups": [["Connection Rules"], ["build_graph Spec"]]}
+    ],
+    "budget": {"calls": 2, "stdout_bytes": 30000, "seconds": 15}
+  },
+  {
+    "id": "l0-rules-connection",
+    "level": 0,
+    "capabilities": ["rules.section"],
+    "prompt": "读取 Connection Rules，回答 exec/data 能否交叉连接，以及输入引脚是否允许多个来源。",
+    "oracle": [
+      {"id": "rules", "argv": ["rules", "Connection Rules"]}
+    ],
+    "verify": [],
+    "checks": [
+      {"result": "rules", "type": "stdout_contains", "values": ["exec → exec", "One input pin"]}
+    ],
+    "acp_checks": [
+      {"type": "answer_contains_all", "groups": [
+        ["exec"],
+        ["data"],
+        ["不能", "不可", "禁止", "不允许", "无法", "只能", "仅", "cannot", "never", "not", "only"],
+        ["单", "一", "1", "one", "single", "不能有多个", "不允许多个"]
+      ]}
+    ],
+    "budget": {"calls": 2, "stdout_bytes": 10000, "seconds": 15}
+  },
+  {
+    "id": "l0-pins-time-trigger",
+    "level": 0,
+    "capabilities": ["pins.lookup"],
+    "prompt": "查 TimeTrigger 的引脚契约，确认它有 exec_in 和全部 8 个 exec 输出。",
+    "oracle": [
+      {"id": "pins", "argv": ["pins", "TimeTrigger"]}
+    ],
+    "verify": [],
+    "checks": [
+      {"result": "pins", "type": "json_eq", "path": "type", "value": "TimeTrigger"},
+      {"result": "pins", "type": "json_any_match", "path": "inputs", "match": {"name": "exec_in", "kind": "exec"}},
+      {"result": "pins", "type": "json_any_match", "path": "outputs", "match": {"name": "out_0", "kind": "exec"}},
+      {"result": "pins", "type": "json_any_match", "path": "outputs", "match": {"name": "out_7", "kind": "exec"}}
+    ],
+    "acp_checks": [
+      {"type": "answer_contains_all", "groups": [["TimeTrigger"], ["exec_in"], ["out_0"], ["out_7"], ["8"]]}
+    ],
+    "budget": {"calls": 2, "stdout_bytes": 10000, "seconds": 15}
+  },
+  {
+    "id": "l0-progressive-disclosure",
+    "level": 0,
+    "capabilities": ["rules.progressive_disclosure", "context.economy"],
+    "prompt": "采用按需披露方式（禁止 --all 全文拉取），先查 rules 目录再仅读取 build_graph Spec 一节。",
+    "oracle": [
+      {"id": "outline", "argv": ["rules"]},
+      {"id": "spec_sec", "argv": ["rules", "build_graph Spec"]}
+    ],
+    "verify": [],
+    "checks": [
+      {"result": "outline", "type": "stdout_max_bytes", "value": 4000},
+      {"result": "spec_sec", "type": "stdout_max_bytes", "value": 4000},
+      {"result": "spec_sec", "type": "stdout_contains", "values": ["cue_pick", "trial_end"]}
+    ],
+    "acp_checks": [
+      {"type": "answer_contains_all", "groups": [["build_graph Spec"], ["cue_pick"], ["trial_end"]]}
+    ],
+    "budget": {"calls": 3, "stdout_bytes": 6000, "seconds": 15}
+  }
+]

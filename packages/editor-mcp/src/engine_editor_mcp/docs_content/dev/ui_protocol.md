@@ -70,8 +70,8 @@
     查询窗口显示 `#<nid>`，让未命名/同名节点仍可区分。
     **静态拦截**（2026-10-12）：`Test/Application/Editor/test_imgui_stack_pairing.py`
     （core — 反模式自检 + 主应用与 `Application/Functions/**` 同源扫描 + 早退补偿的配对计数），
-    扩展侧同一规则由审查器 C8/C9/C10 执行；运行期回归以扩展自测（headless imgui 裸绘制帧）为准。
-    崩溃定位指引与上游 issue 材料：`Doc/Dev/upstream_imgui_beginchild_fullclip.md`。
+    扩展侧同一规则由审查器 C8/C9/C10 执行；运行期回归以扩展自测（headless imgui 裸绘制帧）为准，
+    配对检查见 `Test/Application/Editor/test_imgui_stack_pairing.py` 与工具仓 `review_extension.py`（C8–C10）。
 15. **imgui 布局持久化永久禁用**（2026-10-12 实测裁决）：引擎侧 `EditorImguiLayer.OnAttach`
     以空串禁用 ini（`io.set_ini_filename("")`）—— 实测删文件 → 完整启停编辑器 → 文件不重现，
     即**第三方 ini 对我们完全惰性**（既不读也不写）。配套规则：
@@ -83,7 +83,7 @@
       扩展侧同族约束见审查器 **C11**（不得触碰宿主全局 imgui 状态）；
     - 若将来要"记住布局"，只能**宿主自管**：`save_ini_settings_to_memory()` → 净化（丢未知
       section / 夹取 Pos·Size / schema 版本不匹配即丢 / 扩展窗口几何永不落盘）→ 写
-      `%APPDATA%/MyGameEngine/layout/`（**绝不写 CWD**）+ `View ▸ Reset Layout` 复位；
+      `%APPDATA%/FlyVibingEngine/layout/`（**绝不写 CWD**）+ `View ▸ Reset Layout` 复位；
       开放持久化前必须先把这套规范落成协议。
 
 ---
@@ -297,9 +297,11 @@
 | `project.save` | File ▸ Save Project / Save As | 场景文件落盘、窗口标题去脏标 | — |
 | `project.export` | File ▸ Export… | 审计日志输出；目标目录旧导出被干净重建（`output/` 实验数据保留） | — |
 | `extension.list` | Extensions 菜单（列表本体） | 扩展状态/贡献 op 清单查询（扩展 op 发现入口） | D |
+| `extension.docs` | —（agent 文档发现，L0 索引 + L1 详情） | 实时读取 `ExtensionDocsRegistry`（manifest `docs` + `AGENT.md` + `ctx.docs` + 节点包 `rules`） | D |
 | `extension.python` | —（agent 诊断/覆盖；Extensions 菜单只显示状态） | 解析结果与覆盖写入 `editor_state/extensions.json`（v2）；`extension.list` 与 `ext.<id>.status` 同步可见 | — |
 | `extension.enable` | Settings ▸ Extensions ▸ 启用 | 装载日志、`ext.<id>.*` op 注册（增量扫描）、面板打开；**不写菜单勾选**（菜单勾选 = 面板可见性，见 `ui.panel`） | D + C |
 | `extension.disable` | Settings ▸ Extensions ▸ 取消启用 | 卸载 + 扩展 op 注销 + 条目从 Extensions 菜单消失 | D + C |
+| `extension.reload` | Settings ▸ Extensions ▸ Reload | 卸载清理（threads/docs/ops/pack/widgets/`sys.modules`）→ 重读 manifest → 重新装载并保留面板可见态与重绑节点；PIE 运行时禁用并拒绝 | D + C |
 | `settings.get` | Settings 面板 ▸ Common（选项本体） | 无（只读） | D |
 | `settings.set` | Settings 面板 ▸ Common / Export；Edit ▸ Preferences… | 控件值即时反映新值；字体缩放/语言在下一渲染帧生效（含面板标题） | D + Q |
 | `debug.events` | Settings ▸ Debug ▸ Terminal（开关 + 事件类型勾选） | 勾选变化即时生效；未勾选的事件不打印且不 consume（与旧 `_SILENT_EVENTS` 同行为） | D |

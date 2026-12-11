@@ -145,8 +145,19 @@ def _sections(text: str) -> list[dict]:
       保证 `doc show #3.3` 永远可寻址;
     - 首个标题之前的前言作为 `level=0` 条目保留（只参与 search）。
     """
-    marks = [(m.start(), m.end(), len(m.group(1)), m.group(2).strip())
-             for m in _HEADING.finditer(text)]
+    marks: list[tuple[int, int, int, str]] = []
+    offset = 0
+    in_fence = False
+    for ln in text.splitlines(keepends=True):
+        stripped = ln.lstrip()
+        if stripped.startswith(("```", "~~~")):
+            in_fence = not in_fence
+        elif not in_fence:
+            raw_ln = ln.rstrip("\r\n")
+            m = re.match(r"^(#{2,3})\s+(.*)$", raw_ln)
+            if m:
+                marks.append((offset, offset + len(raw_ln), len(m.group(1)), m.group(2).strip()))
+        offset += len(ln)
     out: list[dict] = []
     preamble = text[:marks[0][0]] if marks else text
     if preamble.strip():
@@ -180,6 +191,18 @@ def _sections(text: str) -> list[dict]:
 def _strip_num(title: str) -> str:
     """标题去掉自带编号（`3.3 激活策略` → `激活策略`）。"""
     return _NUM_PREFIX.sub("", title).strip()
+
+
+def format_h2_chapters(text: str) -> str:
+    """Return canonical single-line H2 summary for engine pointer stubs."""
+    parts: list[str] = []
+    for sec in _sections(text):
+        if sec["level"] != 2:
+            continue
+        title = _clean_inline(_strip_num(sec["title"]))
+        num = sec["number"]
+        parts.append(f"{num} {title}" if num else title)
+    return " · ".join(parts) or "（无二级章节）"
 
 
 # ── 对外 ────────────────────────────────────────────────────────────
@@ -291,12 +314,31 @@ def search(keyword: str, max_hits: int = 30) -> str:
 
 # ── 开发工具索引 (Utils/Dev — 引擎核心开发者 CLI 工具; 数据源=工具文件本身) ──
 
-_DEFAULT_ENGINE_ROOT = "c:/WorkSpace/FLY/MyGameEngine-Python"
+def _default_engine_root() -> str:
+    """推导同级 FlyVibing-Engine 目录（仅作开发态兜底）。"""
+    here = os.path.abspath(__file__)
+    cur = os.path.dirname(here)
+    for _ in range(8):
+        cand = os.path.join(cur, "FlyVibing-Engine")
+        if os.path.isdir(os.path.join(cand, "Utils", "Dev")):
+            return cand
+        parent = os.path.dirname(cur)
+        if parent == cur:
+            break
+        cur = parent
+    return ""
 
 
 def _engine_root() -> str:
-    """引擎仓根 (含 Utils/Dev 视为命中): cwd → MGE_ROOT → 默认路径; 找不到回空串。"""
-    for cand in (os.getcwd(), os.environ.get("MGE_ROOT", ""), _DEFAULT_ENGINE_ROOT):
+    """引擎仓根 (含 Utils/Dev 视为命中): cwd → FVE_ENGINE_ROOT / MGE_ENGINE_ROOT / MGE_ROOT → 同级 FlyVibing-Engine; 找不到回空串。"""
+    cands = (
+        os.getcwd(),
+        os.environ.get("FVE_ENGINE_ROOT", ""),
+        os.environ.get("MGE_ENGINE_ROOT", ""),
+        os.environ.get("MGE_ROOT", ""),
+        _default_engine_root(),
+    )
+    for cand in cands:
         if cand and os.path.isdir(os.path.join(cand, "Utils", "Dev")):
             return os.path.abspath(cand)
     return ""

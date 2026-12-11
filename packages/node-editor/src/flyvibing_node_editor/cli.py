@@ -102,7 +102,10 @@ def cmd_rules(ns) -> int:
 
 
 def cmd_entities(ns) -> int:
-    scene_path = _resolve(ns.scene)
+    raw_scene = getattr(ns, "scene_opt", "") or ns.scene
+    if not raw_scene:
+        return _fail("missing scene path (pass <scene> or --scene <scene>)", 2)
+    scene_path = _resolve(raw_scene)
     if not os.path.exists(scene_path):
         return _fail(f"scene not found: {scene_path}", 1)
     with open(scene_path, "r", encoding="utf-8") as fh:
@@ -193,7 +196,7 @@ def cmd_apply_ops(ns) -> int:
     val_errors = [e for e in entries if e["level"] == "error"]
     ok = bool(result["ok"]) and not val_errors
 
-    if ns.write and result["ok"]:
+    if ns.write and ok:
         with open(scene_path, "w", encoding="utf-8") as fh:
             json.dump(result["scene"], fh, indent=2, ensure_ascii=False)
 
@@ -203,7 +206,7 @@ def cmd_apply_ops(ns) -> int:
         "validation_errors": [e["message"] for e in val_errors[:5]],
         "applied": len(ops),
         "created": result.get("symbols") or {},
-        "written": bool(ns.write and result["ok"]),
+        "written": bool(ns.write and ok),
         "path": scene_path,
     })
     return 0 if ok else 1
@@ -230,7 +233,7 @@ def _run_group_op(ns, op: dict) -> int:
     entries = check_graph(result["scene"]) if result["ok"] else []
     val_errors = [e for e in entries if e["level"] == "error"]
     ok = bool(result["ok"]) and not val_errors
-    if ns.write and result["ok"]:
+    if ns.write and ok:
         with open(scene_path, "w", encoding="utf-8") as fh:
             json.dump(result["scene"], fh, indent=2, ensure_ascii=False)
     _out({
@@ -238,7 +241,7 @@ def _run_group_op(ns, op: dict) -> int:
         "op": op.get("op"),
         "errors": result["errors"],
         "validation_errors": [e["message"] for e in val_errors[:5]],
-        "written": bool(ns.write and result["ok"]),
+        "written": bool(ns.write and ok),
         "path": scene_path,
     })
     return 0 if ok else 1
@@ -793,7 +796,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_rules)
 
     p = sub.add_parser("entities", help="读取 .scene 实体列表")
-    p.add_argument("scene")
+    p.add_argument("scene", nargs="?", default="", help=".scene 文件路径（位置参数或 --scene 均可）")
+    p.add_argument("--scene", dest="scene_opt", default="", help=".scene 文件路径（与位置参数等价）")
     p.set_defaults(func=cmd_entities)
 
     p = sub.add_parser("build", help="实验 spec → 节点图 JSON")

@@ -128,7 +128,7 @@ engine_call(op="entity.add", args={"name": "MCP_Cue"})
 engine_batch(calls=[{"op": "entity.add", "args": {"name": "A"}}, {"op": "sim.play"}])
 engine_validate_graph(source="canvas", detail="summary")
 engine_capture(target="pie")                   # 图像直回（需要看画面时）
-engine_launch(engine_root="C:/path/to/MyGameEngine-Python", port="auto", language="zh",
+engine_launch(engine_root="C:/path/to/FlyVibing-Engine", port="auto", language="zh",
               settings={"ui.font_scale": 1.15})  # 启动 + 自动端口；后续调用自动使用该端口
 ```
 

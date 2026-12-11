@@ -40,7 +40,7 @@ def render_llms_txt() -> str:
     return "\n".join([
         "# FlyVibing Tools",
         "",
-        "> CLI-first agent toolchain for MyGameEngine: 实时编辑器控制 + 离线节点图。",
+        "> CLI-first agent toolchain for FlyVibingEngine: 实时编辑器控制 + 离线节点图。",
         "> 命令清单是机器可读的；MCP 只是可选适配层。",
         "",
         "## Manifests",

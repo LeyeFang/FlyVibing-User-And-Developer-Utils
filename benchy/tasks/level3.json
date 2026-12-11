@@ -1,0 +1,218 @@
+[
+  {
+    "id": "l3-paradigm-cue-window-group",
+    "level": 3,
+    "fixture": "mi_lab.scene",
+    "capabilities": ["paradigm.cue_window", "graph.groups", "graph.patch", "graph.simulate"],
+    "prompt": "在 mi_lab.scene 上搭建注视点时间窗范式：开局生成 Cross 并建计时器 trial_clock，用 cue_window 组在 [0.5s, 1.5s] 显示 Cross；先 dry-run 再写入，并用 60fps 仿真 2s 验证可见性跃迁。",
+    "oracle": [
+      {"id": "ops", "type": "write", "path": "{workdir}/cue_win.json",
+       "content": [
+         {"op": "add_node", "type": "EntitySpawn", "alias": "spawn_cross", "props": {"template": "Cross"}},
+         {"op": "add_node", "type": "NewTimer", "alias": "mk_timer", "props": {"mode": "manual", "timer_name": "trial_clock"}},
+         {"op": "link", "from": ["@start", "exec"], "to": ["@spawn_cross", "exec_in"]},
+         {"op": "link", "from": ["@spawn_cross", "exec_out"], "to": ["@mk_timer", "exec_in"]},
+         {"op": "add_group", "type": "cue_window", "alias": "fix_win",
+          "params": {"clock": "trial_clock", "start": 0.5, "end": 1.5, "entity": "Cross", "visible": true}},
+         {"op": "link", "from": ["@frame", "exec"], "to": ["@fix_win", "entry"]}
+       ]},
+      {"id": "dry", "argv": ["patch", "--scene", "{scene}", "--patch", "{workdir}/cue_win.json"]},
+      {"id": "write", "argv": ["patch", "--scene", "{scene}", "--patch", "{workdir}/cue_win.json", "--write"]},
+      {"id": "sim", "argv": ["simulate", "--scene", "{scene}", "--seconds", "2.0", "--fps", "60",
+                              "--timer", "trial_clock"]}
+    ],
+    "verify": [],
+    "acp_verify": [
+      {"id": "sim", "argv": ["simulate", "--scene", "{scene}", "--seconds", "2.0", "--fps", "60",
+                              "--timer", "trial_clock"]},
+      {"id": "grps", "argv": ["groups", "--scene", "{scene}"]}
+    ],
+    "checks": [
+      {"result": "dry", "type": "json_eq", "path": "ok", "value": true},
+      {"result": "write", "type": "json_eq", "path": "ok", "value": true},
+      {"result": "sim", "type": "json_eq", "path": "schema", "value": "graph-sim/v1"},
+      {"result": "sim", "type": "json_eq", "path": "ok", "value": true},
+      {"result": "sim", "type": "json_any_match", "path": "signals.visible",
+       "match": {"name": "Cross", "transitions": 3, "last_value": false}},
+      {"result": "sim", "type": "json_any_match", "path": "signals.timers",
+       "match": {"name": "trial_clock", "max": 2.0}}
+    ],
+    "acp_checks": [
+      {"result": "sim", "type": "json_eq", "path": "schema", "value": "graph-sim/v1"},
+      {"result": "sim", "type": "json_eq", "path": "ok", "value": true},
+      {"result": "sim", "type": "json_any_match", "path": "signals.visible",
+       "match": {"name": "Cross", "transitions": 3, "last_value": false}},
+      {"result": "sim", "type": "json_any_match", "path": "signals.timers",
+       "match": {"name": "trial_clock", "max": 2.0}},
+      {"result": "grps", "type": "stdout_contains", "values": ["cue_window"]}
+    ],
+    "budget": {"calls": 6, "stdout_bytes": 40000, "seconds": 30}
+  },
+  {
+    "id": "l3-paradigm-mi-build-sim",
+    "level": 3,
+    "fixture": "mi_lab.scene",
+    "capabilities": ["paradigm.motor_imagery", "graph.build", "graph.apply", "graph.flow", "graph.simulate"],
+    "prompt": "用实验 spec 构建两分类运动想象（MI）试次范式（init_delay=0.2s，0s 随机 cue_pick 左右提示，0.5s TaskCue，1.0s 隐藏，1.2s trial_end），写入 mi_lab.scene 并通过 flow 与 2s 仿真验证试次推进到 trial=2。",
+    "oracle": [
+      {"id": "spec", "type": "write", "path": "{workdir}/mi_spec.json",
+       "content": {
+         "seed_dir": "output/seed",
+         "seed_prefix": "MI-Benchy",
+         "init_delay": 0.2,
+         "trials": 2,
+         "timer": "trial_phase",
+         "entities": ["Cross", "LeftCue", "RightCue", "TaskCue"],
+         "phases": [
+           {"time": 0.0, "type": "cue_pick", "random": {"min": 1, "max": 2},
+            "branches": [
+              {"value": 1, "show": ["LeftCue"]},
+              {"value": 2, "show": ["RightCue"]}
+            ]},
+           {"time": 0.5, "show": ["TaskCue"]},
+           {"time": 1.0, "hide": ["LeftCue", "RightCue", "TaskCue"]},
+           {"time": 1.2, "type": "trial_end"}
+         ],
+         "pulse": null
+       }},
+      {"id": "build", "argv": ["build", "--spec", "{workdir}/mi_spec.json", "--out", "{workdir}/graph.json"]},
+      {"id": "apply", "argv": ["apply", "--scene", "{scene}", "--graph", "{workdir}/graph.json"]},
+      {"id": "flow", "argv": ["flow", "--scene", "{scene}", "--event", "OnGameStart", "--json"]},
+      {"id": "sim", "argv": ["simulate", "--scene", "{scene}", "--seconds", "2.0", "--fps", "60",
+                              "--var", "trial", "--timer", "trial_phase"]}
+    ],
+    "verify": [],
+    "acp_verify": [
+      {"id": "flow", "argv": ["flow", "--scene", "{scene}", "--event", "OnGameStart", "--json"]},
+      {"id": "sim", "argv": ["simulate", "--scene", "{scene}", "--seconds", "2.0", "--fps", "60",
+                              "--var", "trial"]}
+    ],
+    "checks": [
+      {"result": "build", "type": "json_gte", "path": "node_count", "value": 40},
+      {"result": "apply", "type": "json_eq", "path": "success", "value": true},
+      {"result": "flow", "type": "json_eq", "path": "summary.cycles", "value": 0},
+      {"result": "sim", "type": "json_eq", "path": "ok", "value": true},
+      {"result": "sim", "type": "json_any_match", "path": "signals.vars",
+       "match": {"name": "trial", "last_value": 2.0}}
+    ],
+    "acp_checks": [
+      {"result": "flow", "type": "json_eq", "path": "summary.cycles", "value": 0},
+      {"result": "sim", "type": "json_eq", "path": "ok", "value": true},
+      {"result": "sim", "type": "json_any_match", "path": "signals.vars",
+       "match": {"name": "trial", "last_value": 2.0}}
+    ],
+    "budget": {"calls": 6, "stdout_bytes": 40000, "seconds": 35}
+  },
+  {
+    "id": "l3-paradigm-ssvep-10hz",
+    "level": 3,
+    "fixture": "mi_lab.scene",
+    "capabilities": ["paradigm.ssvep", "graph.patch", "graph.simulate", "timing.frequency"],
+    "prompt": "在 mi_lab.scene 上搭建无相位漂移的 10 Hz SSVEP 视觉闪烁范式（next_t 每 50ms 递增并翻转 Cross 可见性），先 dry-run 再写入，最后用 240fps 仿真 2s 验证实测频率处于 [9.8, 10.2] Hz 且占空比接近 0.5。",
+    "oracle": [
+      {"id": "ops", "type": "write", "path": "{workdir}/ssvep_10hz.json",
+       "content": [
+         {"op": "add_node", "type": "EntitySpawn", "alias": "sp_cross", "props": {"template": "Cross"}},
+         {"op": "add_node", "type": "VarSet", "alias": "init_vis", "props": {"mode": "manual", "var_name": "vis", "value": 0}},
+         {"op": "add_node", "type": "VarSet", "alias": "init_t", "props": {"mode": "manual", "var_name": "next_t", "value": 0.05}},
+         {"op": "link", "from": ["@start", "exec"], "to": ["@sp_cross", "exec_in"]},
+         {"op": "link", "from": ["@sp_cross", "exec_out"], "to": ["@init_vis", "exec_in"]},
+         {"op": "link", "from": ["@init_vis", "exec_out"], "to": ["@init_t", "exec_in"]},
+
+         {"op": "add_node", "type": "StringConst", "alias": "t_name", "props": {"value": "next_t"}},
+         {"op": "add_node", "type": "StringConst", "alias": "vis_name", "props": {"value": "vis"}},
+         {"op": "add_node", "type": "StringConst", "alias": "cross_name", "props": {"value": "Cross"}},
+         {"op": "add_node", "type": "VarGet", "alias": "get_t", "props": {"var_name": "next_t"}},
+         {"op": "add_node", "type": "TimeTrigger", "alias": "tt_10hz", "props": {"mode": "pin", "timer": ""}},
+         {"op": "add_node", "type": "Constant", "alias": "half_period", "props": {"value": 0.05}},
+         {"op": "add_node", "type": "ScalarMath", "alias": "inc_t", "props": {"operation": "sum"}},
+         {"op": "add_node", "type": "VarSet", "alias": "set_t", "props": {"mode": "pin"}},
+         {"op": "add_node", "type": "VarGet", "alias": "get_vis", "props": {"var_name": "vis"}},
+         {"op": "add_node", "type": "Constant", "alias": "one", "props": {"value": 1.0}},
+         {"op": "add_node", "type": "ScalarMath", "alias": "flip", "props": {"operation": "sub"}},
+         {"op": "add_node", "type": "VarSet", "alias": "set_vis", "props": {"mode": "pin"}},
+         {"op": "add_node", "type": "EntityGet", "alias": "ent_cross", "props": {}},
+         {"op": "add_node", "type": "EntitySetRenderVisible", "alias": "apply_vis", "props": {}},
+
+         {"op": "link", "from": ["@frame", "exec"], "to": ["@get_t", "exec_in"]},
+         {"op": "link", "from": ["@t_name", "Value"], "to": ["@get_t", "Name"]},
+         {"op": "link", "from": ["@get_t", "exec_out"], "to": ["@tt_10hz", "exec_in"]},
+         {"op": "link", "from": ["@get_t", "Value"], "to": ["@tt_10hz", "Time"]},
+         {"op": "link", "from": ["@tt_10hz", "out_0"], "to": ["@set_t", "exec_in"]},
+         {"op": "link", "from": ["@t_name", "Value"], "to": ["@set_t", "Name"]},
+         {"op": "link", "from": ["@get_t", "Value"], "to": ["@inc_t", "In_0"]},
+         {"op": "link", "from": ["@half_period", "Result"], "to": ["@inc_t", "In_1"]},
+         {"op": "link", "from": ["@inc_t", "Result"], "to": ["@set_t", "Value"]},
+         {"op": "link", "from": ["@set_t", "exec_out"], "to": ["@get_vis", "exec_in"]},
+         {"op": "link", "from": ["@vis_name", "Value"], "to": ["@get_vis", "Name"]},
+         {"op": "link", "from": ["@one", "Result"], "to": ["@flip", "In_0"]},
+         {"op": "link", "from": ["@get_vis", "Value"], "to": ["@flip", "In_1"]},
+         {"op": "link", "from": ["@get_vis", "exec_out"], "to": ["@set_vis", "exec_in"]},
+         {"op": "link", "from": ["@vis_name", "Value"], "to": ["@set_vis", "Name"]},
+         {"op": "link", "from": ["@flip", "Result"], "to": ["@set_vis", "Value"]},
+         {"op": "link", "from": ["@set_vis", "exec_out"], "to": ["@ent_cross", "exec_in"]},
+         {"op": "link", "from": ["@cross_name", "Value"], "to": ["@ent_cross", "Name"]},
+         {"op": "link", "from": ["@ent_cross", "exec_out"], "to": ["@apply_vis", "exec_in"]},
+         {"op": "link", "from": ["@ent_cross", "Entity"], "to": ["@apply_vis", "EntityID"]},
+         {"op": "link", "from": ["@flip", "Result"], "to": ["@apply_vis", "Visible"]}
+       ]},
+      {"id": "dry", "argv": ["patch", "--scene", "{scene}", "--patch", "{workdir}/ssvep_10hz.json"]},
+      {"id": "write", "argv": ["patch", "--scene", "{scene}", "--patch", "{workdir}/ssvep_10hz.json", "--write"]},
+      {"id": "sim", "argv": ["simulate", "--scene", "{scene}", "--seconds", "2.0", "--fps", "240",
+                              "--var", "vis"]}
+    ],
+    "verify": [],
+    "acp_verify": [
+      {"id": "sim", "argv": ["simulate", "--scene", "{scene}", "--seconds", "2.0", "--fps", "240"]}
+    ],
+    "checks": [
+      {"result": "dry", "type": "json_eq", "path": "ok", "value": true},
+      {"result": "write", "type": "json_eq", "path": "ok", "value": true},
+      {"result": "sim", "type": "json_eq", "path": "ok", "value": true},
+      {"result": "sim", "type": "json_between", "path": "signals.visible.0.measured_hz", "min": 9.8, "max": 10.2},
+      {"result": "sim", "type": "json_between", "path": "signals.visible.0.duty_active", "min": 0.45, "max": 0.55},
+      {"result": "sim", "type": "json_gte", "path": "signals.visible.0.transitions", "value": 30}
+    ],
+    "acp_checks": [
+      {"result": "sim", "type": "json_eq", "path": "ok", "value": true},
+      {"result": "sim", "type": "json_between", "path": "signals.visible.0.measured_hz", "min": 9.8, "max": 10.2},
+      {"result": "sim", "type": "json_between", "path": "signals.visible.0.duty_active", "min": 0.45, "max": 0.55},
+      {"result": "sim", "type": "json_gte", "path": "signals.visible.0.transitions", "value": 30}
+    ],
+    "budget": {"calls": 6, "stdout_bytes": 40000, "seconds": 35}
+  },
+  {
+    "id": "l3-error-recovery-rewire",
+    "level": 3,
+    "fixture": "lab.scene",
+    "capabilities": ["error.recovery", "error.structured", "graph.patch", "safety.atomic_write"],
+    "prompt": "模拟工具误用自愈闭环：先以错误引脚名 @two.WrongPin 尝试连线，根据 CLI 返回的引脚清单提示自纠为 @two.Result -> @reset.Value 并落盘。",
+    "oracle": [
+      {"id": "bad_ops", "type": "write", "path": "{workdir}/bad.json",
+       "content": [{"op": "link", "from": ["@two", "WrongPin"], "to": ["@reset", "Value"]}]},
+      {"id": "bad", "argv": ["patch", "--scene", "{scene}", "--patch", "{workdir}/bad.json", "--write"]},
+      {"id": "fix_ops", "type": "write", "path": "{workdir}/fix.json",
+       "content": [{"op": "link", "from": ["@two", "Result"], "to": ["@reset", "Value"]}]},
+      {"id": "fixed", "argv": ["patch", "--scene", "{scene}", "--patch", "{workdir}/fix.json", "--write"]}
+    ],
+    "verify": [
+      {"id": "query", "argv": ["query", "--scene", "{scene}", "--from", "@reset",
+                                "--direction", "up", "--edges", "data", "--depth", "1"]}
+    ],
+    "checks": [
+      {"result": "bad", "type": "exit_nonzero"},
+      {"result": "bad", "type": "json_eq", "path": "ok", "value": false},
+      {"result": "bad", "type": "stderr_or_stdout_contains", "values": ["Result(out)"]},
+      {"result": "fixed", "type": "exit_zero"},
+      {"result": "fixed", "type": "json_eq", "path": "ok", "value": true},
+      {"result": "fixed", "type": "json_eq", "path": "written", "value": true},
+      {"result": "query", "type": "json_any_match", "path": "edges",
+       "match": {"from.ref": "@two", "to.ref": "@reset"}}
+    ],
+    "acp_checks": [
+      {"result": "query", "type": "json_any_match", "path": "edges",
+       "match": {"from.ref": "@two", "to.ref": "@reset"}}
+    ],
+    "budget": {"calls": 6, "stdout_bytes": 30000, "seconds": 25}
+  }
+]
