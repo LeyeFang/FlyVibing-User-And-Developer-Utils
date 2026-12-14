@@ -378,6 +378,9 @@ OPS: dict[str, OpSpec] = {o.name: o for o in [
            detail="单窗口迭代开发入口；返回 `{id, reloaded, status, version, elapsed_ms, "
                   "purged_modules, rehydrated_nodes, panel_state, ops, orphaned_threads, warnings, error}`。",
            example="id=sigproc"),
+    OpSpec("extension.rescan", "extension",
+           "重新扫描扩展目录，热发现新建或更新的扩展（无需重启编辑器；不影响已装载扩展）",
+           example=""),
     # ── settings（编辑器全局设置; 与 Settings 面板同一单点 EditorSettings） ──
     OpSpec("settings.get", "settings", "读取编辑器设置（省略 key = 全量; UI: Settings 面板 Common 页）",
            (Param("key", "str", False, "如 ui.font_scale / ui.language"),)),

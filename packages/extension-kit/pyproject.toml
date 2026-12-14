@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "flyvibing-extension-kit"
 version = "0.1.1"
-description = "Extension author kit: static reviewer (M/C rules) + headless imgui test helper (ini-safe)"
+description = "Extension author kit: static reviewer (M/C rules), scaffold generator, and headless imgui test helper (ini-safe)"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
@@ -13,6 +13,7 @@ dependencies = []
 
 [project.scripts]
 flyvibing-review = "flyvibing_extension_kit.review_extension:main"
+flyvibing-scaffold = "flyvibing_extension_kit.scaffold:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/flyvibing_extension_kit"]

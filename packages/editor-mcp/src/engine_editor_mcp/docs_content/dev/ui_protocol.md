@@ -302,6 +302,7 @@
 | `extension.enable` | Settings ▸ Extensions ▸ 启用 | 装载日志、`ext.<id>.*` op 注册（增量扫描）、面板打开；**不写菜单勾选**（菜单勾选 = 面板可见性，见 `ui.panel`） | D + C |
 | `extension.disable` | Settings ▸ Extensions ▸ 取消启用 | 卸载 + 扩展 op 注销 + 条目从 Extensions 菜单消失 | D + C |
 | `extension.reload` | Settings ▸ Extensions ▸ Reload | 卸载清理（threads/docs/ops/pack/widgets/`sys.modules`）→ 重读 manifest → 重新装载并保留面板可见态与重绑节点；PIE 运行时禁用并拒绝 | D + C |
+| `extension.rescan` | Settings ▸ Extensions ▸ Rescan（或 CLI 触发） | 增量扫描扩展目录发现新增/更新/移除的未装载扩展；不打断已装载扩展实例与状态 | D |
 | `settings.get` | Settings 面板 ▸ Common（选项本体） | 无（只读） | D |
 | `settings.set` | Settings 面板 ▸ Common / Export；Edit ▸ Preferences… | 控件值即时反映新值；字体缩放/语言在下一渲染帧生效（含面板标题） | D + Q |
 | `debug.events` | Settings ▸ Debug ▸ Terminal（开关 + 事件类型勾选） | 勾选变化即时生效；未勾选的事件不打印且不 consume（与旧 `_SILENT_EVENTS` 同行为） | D |

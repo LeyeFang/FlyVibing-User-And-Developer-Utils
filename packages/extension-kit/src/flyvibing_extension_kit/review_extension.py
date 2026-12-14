@@ -239,13 +239,30 @@ class Report:
 
     def __init__(self, ext_dir: str) -> None:
         self.dir = ext_dir
+        self.ext_id: str = ""
         self.lines: list[str] = []
+        self.findings: list[dict] = []
         self.passes = 0
         self.warns = 0
         self.fails = 0
 
-    def _add(self, level: str, code: str, msg: str) -> None:
+    def _add(
+        self,
+        level: str,
+        code: str,
+        msg: str,
+        *,
+        file: str | None = None,
+        line: int | None = None,
+    ) -> None:
         self.lines.append(f"  [{level:4}] {code:2} {msg}")
+        self.findings.append({
+            "rule": code,
+            "severity": level,
+            "message": msg,
+            "file": file,
+            "line": line,
+        })
         if level == "PASS":
             self.passes += 1
         elif level == "WARN":
@@ -253,14 +270,49 @@ class Report:
         else:
             self.fails += 1
 
-    def ok(self, code: str, msg: str = "") -> None:
-        self._add("PASS", code, msg)
+    def ok(
+        self,
+        code: str,
+        msg: str = "",
+        *,
+        file: str | None = None,
+        line: int | None = None,
+    ) -> None:
+        self._add("PASS", code, msg, file=file, line=line)
 
-    def warn(self, code: str, msg: str) -> None:
-        self._add("WARN", code, msg)
+    def warn(
+        self,
+        code: str,
+        msg: str,
+        *,
+        file: str | None = None,
+        line: int | None = None,
+    ) -> None:
+        self._add("WARN", code, msg, file=file, line=line)
 
-    def fail(self, code: str, msg: str) -> None:
-        self._add("FAIL", code, msg)
+    def fail(
+        self,
+        code: str,
+        msg: str,
+        *,
+        file: str | None = None,
+        line: int | None = None,
+    ) -> None:
+        self._add("FAIL", code, msg, file=file, line=line)
+
+    def to_dict(self) -> dict:
+        """导出结构化 JSON 字典（供 --json 与自动化消费）。"""
+        return {
+            "path": self.dir,
+            "id": self.ext_id,
+            "ok": self.fails == 0,
+            "summary": {
+                "pass": self.passes,
+                "warn": self.warns,
+                "fail": self.fails,
+            },
+            "findings": list(self.findings),
+        }
 
 
 def review_extension(ext_dir: str) -> Report:
@@ -268,90 +320,91 @@ def review_extension(ext_dir: str) -> Report:
     rep = Report(ext_dir)
     manifest_path = os.path.join(ext_dir, "extension.json")
     if not os.path.isfile(manifest_path):
-        rep.fail("M1", "extension.json 缺失")
+        rep.fail("M1", "extension.json 缺失", file="extension.json")
         return rep
     try:
         with open(manifest_path, encoding="utf-8") as fh:
             manifest = json.load(fh)
-        rep.ok("M1", "extension.json 合法")
+        rep.ok("M1", "extension.json 合法", file="extension.json")
     except Exception as e:  # noqa: BLE001
-        rep.fail("M1", f"extension.json 解析失败: {e}")
+        rep.fail("M1", f"extension.json 解析失败: {e}", file="extension.json")
         return rep
 
     ext_id = str(manifest.get("id", ""))
+    rep.ext_id = ext_id
     if _ID_RE.match(ext_id):
-        rep.ok("M2", f"id='{ext_id}' 合法")
+        rep.ok("M2", f"id='{ext_id}' 合法", file="extension.json")
     else:
-        rep.fail("M2", f"id='{ext_id}' 非法（要求 ^[a-z][a-z0-9_]*$）")
+        rep.fail("M2", f"id='{ext_id}' 非法（要求 ^[a-z][a-z0-9_]*$）", file="extension.json")
 
     api = str(manifest.get("api_version", ""))
     if api.split(".")[0] == "1":
-        rep.ok("M3", f"api_version='{api}'")
+        rep.ok("M3", f"api_version='{api}'", file="extension.json")
     else:
-        rep.fail("M3", f"api_version='{api}' 与宿主不兼容（当前需要 1.x）")
+        rep.fail("M3", f"api_version='{api}' 与宿主不兼容（当前需要 1.x）", file="extension.json")
 
     caps = manifest.get("capabilities") or []
     bad_caps = [c for c in caps if c not in _CAPABILITIES]
     if bad_caps:
-        rep.fail("M5", f"capabilities 含非法值: {bad_caps}")
+        rep.fail("M5", f"capabilities 含非法值: {bad_caps}", file="extension.json")
     else:
-        rep.ok("M5", f"capabilities={caps if caps else '(未声明)'}")
+        rep.ok("M5", f"capabilities={caps if caps else '(未声明)'}", file="extension.json")
 
     _review_python_manifest(rep, manifest)
     _review_device_aliases(rep, manifest, ext_dir)
     _review_reload_manifest(rep, manifest)
 
     if str(manifest.get("description", "")).strip():
-        rep.ok("M6", "description 非空")
+        rep.ok("M6", "description 非空", file="extension.json")
     else:
-        rep.warn("M6", "description 为空（Extensions 菜单 tooltip 建议填写）")
+        rep.warn("M6", "description 为空（Extensions 菜单 tooltip 建议填写）", file="extension.json")
 
     entry = str(manifest.get("entry", ""))
     entry_file = entry.split(":")[0] if entry else ""
     if not entry:
-        rep.ok("M4", "无 entry（planned/partial 允许; 提供后可启用）")
+        rep.ok("M4", "无 entry（planned/partial 允许; 提供后可启用）", file="extension.json")
         _review_files(rep, ext_dir)
         return rep
     entry_path = os.path.join(ext_dir, entry_file)
     if not os.path.isfile(entry_path):
-        rep.fail("M4", f"entry 文件不存在: {entry_file}")
+        rep.fail("M4", f"entry 文件不存在: {entry_file}", file="extension.json")
         return rep
-    rep.ok("M4", f"entry={entry}")
+    rep.ok("M4", f"entry={entry}", file="extension.json")
 
     # ── 代码静态检查 ────────────────────────────────────────────
     try:
         with open(entry_path, encoding="utf-8") as fh:
             src = fh.read()
     except Exception as e:  # noqa: BLE001
-        rep.fail("C0", f"entry 读取失败: {e}")
+        rep.fail("C0", f"entry 读取失败: {e}", file=entry_file)
         return rep
 
     if "ui" in caps:
         if _UI_BASE_RE.search(src):
-            rep.ok("C1", "entry 类继承 UIExtensionBase")
+            rep.ok("C1", "entry 类继承 UIExtensionBase", file=entry_file)
         else:
-            rep.fail("C1", "capabilities 含 ui → entry 类必须继承 UIExtensionBase（语言层强制）")
+            rep.fail("C1", "capabilities 含 ui → entry 类必须继承 UIExtensionBase（语言层强制）", file=entry_file)
         if "def on_ui_event" in src:
-            rep.ok("C2", "实现 on_ui_event")
+            rep.ok("C2", "实现 on_ui_event", file=entry_file)
         else:
-            rep.fail("C2", "capabilities 含 ui → 必须实现 on_ui_event（窗口生命周期完备性）")
+            rep.fail("C2", "capabilities 含 ui → 必须实现 on_ui_event（窗口生命周期完备性）", file=entry_file)
 
     if "register_window(" in src:
         if "close_policy" in src:
-            rep.ok("C3", "register_window 声明 close_policy")
+            rep.ok("C3", "register_window 声明 close_policy", file=entry_file)
         else:
-            rep.warn("C3", "register_window 未声明 close_policy（窗口 X 语义未显式化 — dev protocol §7）")
+            rep.warn("C3", "register_window 未声明 close_policy（窗口 X 语义未显式化 — dev protocol §7）", file=entry_file)
 
     if re.search(r"\.register\(\s*['\"]ext\.", src):
-        rep.fail("C4", "ops 注册名不得自带 'ext.' 前缀（宿主自动加 ext.<id>.）")
+        rep.fail("C4", "ops 注册名不得自带 'ext.' 前缀（宿主自动加 ext.<id>.）", file=entry_file)
     else:
-        rep.ok("C4", "ops 注册名无 ext. 前缀")
+        rep.ok("C4", "ops 注册名无 ext. 前缀", file=entry_file)
 
     monkey = _MONKEY_RE.findall(src)
     if monkey:
-        rep.warn("C5", f"疑似顶层引擎赋值（monkey-patch 黑名单, 人工复核）: {monkey[:3]}")
+        rep.warn("C5", f"疑似顶层引擎赋值（monkey-patch 黑名单, 人工复核）: {monkey[:3]}", file=entry_file)
     else:
-        rep.ok("C5", "无 monkey-patch 迹象")
+        rep.ok("C5", "无 monkey-patch 迹象", file=entry_file)
 
     offenders = []
     for m in _IMPORT_RE.finditer(src):
@@ -359,9 +412,9 @@ def review_extension(ext_dir: str) -> Report:
         if mod and not any(mod.startswith(prefix) for prefix in _IMPORT_ALLOW):
             offenders.append(mod)
     if offenders:
-        rep.warn("C6", f"import Application.* 超出常用白名单（人工复核）: {sorted(set(offenders))}")
+        rep.warn("C6", f"import Application.* 超出常用白名单（人工复核）: {sorted(set(offenders))}", file=entry_file)
     else:
-        rep.ok("C6", "Application.* import 均在白名单")
+        rep.ok("C6", "Application.* import 均在白名单", file=entry_file)
 
     # C7: imgui 文本字形安全（图集外字符 → '?'）
     try:
@@ -381,45 +434,45 @@ def review_extension(ext_dir: str) -> Report:
                             bad_texts.append(f"L{sub.lineno} {bad} in {sub.value[:48]!r}")
         if bad_texts:
             extra = f" (+{len(bad_texts) - 2} more)" if len(bad_texts) > 2 else ""
-            rep.fail("C7", "imgui 文本含图集外字符（显示为 '?'）: " + "; ".join(bad_texts[:2]) + extra)
+            rep.fail("C7", "imgui 文本含图集外字符（显示为 '?'）: " + "; ".join(bad_texts[:2]) + extra, file=entry_file)
         else:
-            rep.ok("C7", "imgui 文本字形安全")
+            rep.ok("C7", "imgui 文本字形安全", file=entry_file)
     except SyntaxError as e:  # noqa: BLE001
-        rep.warn("C7", f"entry 语法错误, 跳过字形检查: {e}")
+        rep.warn("C7", f"entry 语法错误, 跳过字形检查: {e}", file=entry_file)
 
     # C8/C9/C10: imgui 窗口栈纪律（协议 §7.7 + ui_protocol §2.13 同源规则）
     try:
         tree8 = ast.parse(src)
     except SyntaxError as e:  # noqa: BLE001
-        rep.warn("C8", f"entry 语法错误, 跳过窗口栈检查: {e}")
+        rep.warn("C8", f"entry 语法错误, 跳过窗口栈检查: {e}", file=entry_file)
         tree8 = None
     if tree8 is not None:
         gated = gated_begin_child(tree8)
         if gated:
             rep.fail("C8", "begin_child 被条件门控（全裁剪 0x0 返回 False → 漏 end_child 会腐蚀"
                            "窗口栈, 之后任意 end 断言杀渲染循环; 用 try/finally 无条件配对）: "
-                     + "; ".join(gated[:2]))
+                     + "; ".join(gated[:2]), file=entry_file)
         else:
-            rep.ok("C8", "窗口栈配对纪律（begin_child 未被条件门控）")
+            rep.ok("C8", "窗口栈配对纪律（begin_child 未被条件门控）", file=entry_file)
         loose = unguarded_scoped_ends(tree8)
         if loose:
             rep.warn("C9", "end_combo/end_tab_item 疑似无条件调用（应仅 begin 返回 True 时 end）: "
-                     + "; ".join(loose[:2]))
+                     + "; ".join(loose[:2]), file=entry_file)
         else:
-            rep.ok("C9", "combo/tab_item 反向规则 OK")
+            rep.ok("C9", "combo/tab_item 反向规则 OK", file=entry_file)
         top = toplevel_context_calls(tree8)
         if top:
             rep.fail("C10", "顶层创建 imgui 上下文/窗口/GL（应放在窗口回调/运行时内）: "
-                     + "; ".join(top[:2]))
+                     + "; ".join(top[:2]), file=entry_file)
         else:
-            rep.ok("C10", "无顶层 imgui 上下文/窗口/GL 创建（纯导入允许）")
+            rep.ok("C10", "无顶层 imgui 上下文/窗口/GL 创建（纯导入允许）", file=entry_file)
 
         global_writes = global_imgui_state_writes(tree8)
         if global_writes:
             rep.fail("C11", "触碰宿主全局 imgui 状态（会污染编辑器与其它扩展; 窗口内 "
-                            "push_style_* 才可以）: " + "; ".join(global_writes[:2]))
+                            "push_style_* 才可以）: " + "; ".join(global_writes[:2]), file=entry_file)
         else:
-            rep.ok("C11", "无全局 imgui 状态写入")
+            rep.ok("C11", "无全局 imgui 状态写入", file=entry_file)
 
     _review_python_code(rep, ext_dir)
     _review_thread_discipline(rep, ext_dir)
@@ -730,44 +783,96 @@ def _review_thread_discipline(rep: Report, ext_dir: str) -> None:
 
 def _review_files(rep: Report, ext_dir: str) -> None:
     if os.path.isfile(os.path.join(ext_dir, "TODO.md")):
-        rep.ok("F2", "TODO.md 存在（状态档案）")
+        rep.ok("F2", "TODO.md 存在（状态档案）", file="TODO.md")
     else:
-        rep.warn("F2", "建议提供 TODO.md（状态档案 — 开发规范 §3）")
+        rep.warn("F2", "建议提供 TODO.md（状态档案 — 开发规范 §3）", file="TODO.md")
+
+
+def _emit_error(msg: str, *, as_json: bool) -> int:
+    if as_json:
+        print(json.dumps({"ok": False, "error": msg}, ensure_ascii=False, indent=2))
+    else:
+        print(msg)
+    return 2
 
 
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv if argv is None else argv)
-    args = argv[1:]
-    if not args:
+    raw_args = argv[1:]
+
+    as_json = False
+    scan_all = False
+    paths: list[str] = []
+    for arg in raw_args:
+        if arg == "--json":
+            as_json = True
+        elif arg == "--all":
+            scan_all = True
+        elif arg in ("-h", "--help"):
+            print(__doc__)
+            return 0
+        elif arg.startswith("-"):
+            return _emit_error(f"未知参数: {arg}", as_json=as_json)
+        else:
+            paths.append(arg)
+
+    if not scan_all and not paths:
+        if as_json:
+            return _emit_error("缺少目标扩展目录（或使用 --all）", as_json=True)
         print(__doc__)
         return 2
-    if args == ["--all"]:
+    if scan_all and paths:
+        return _emit_error("--all 不能与指定目录参数同时使用", as_json=as_json)
+
+    if scan_all:
         root = os.path.abspath(os.path.join(
             os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "Application", "Functions"))
         if not os.path.isdir(root):
-            print(f"Application/Functions 目录不存在: {root}")
-            return 2
+            return _emit_error(f"Application/Functions 目录不存在: {root}", as_json=as_json)
         dirs = []
         for dirpath, _dirnames, filenames in os.walk(root):
             if "extension.json" in filenames:
                 dirs.append(dirpath)
         dirs.sort()
     else:
-        dirs = [os.path.abspath(a) for a in args]
+        dirs = [os.path.abspath(a) for a in paths]
+        for d in dirs:
+            if not os.path.isdir(d):
+                return _emit_error(f"扩展目录不存在: {d}", as_json=as_json)
 
+    reports: list[Report] = []
+    total_pass = 0
+    total_warn = 0
     total_fail = 0
     for ext_dir in dirs:
         rep = review_extension(ext_dir)
-        name = os.path.basename(ext_dir.rstrip("/\\"))
-        print(f"== review: {name}  ({ext_dir}) ==")
-        for line in rep.lines:
-            print(line)
-        print(f"   -> {rep.passes} pass / {rep.warns} warn / {rep.fails} fail")
-        print()
+        reports.append(rep)
+        total_pass += rep.passes
+        total_warn += rep.warns
         total_fail += rep.fails
+        if not as_json:
+            name = os.path.basename(ext_dir.rstrip("/\\"))
+            print(f"== review: {name}  ({ext_dir}) ==")
+            for line in rep.lines:
+                print(line)
+            print(f"   -> {rep.passes} pass / {rep.warns} warn / {rep.fails} fail")
+            print()
 
-    print(f"SUMMARY: {len(dirs)} extension(s), fails={total_fail} — "
-          + ("OK" if total_fail == 0 else "FAIL"))
+    if as_json:
+        payload = {
+            "ok": total_fail == 0,
+            "summary": {
+                "extensions": len(reports),
+                "pass": total_pass,
+                "warn": total_warn,
+                "fail": total_fail,
+            },
+            "extensions": [r.to_dict() for r in reports],
+        }
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+    else:
+        print(f"SUMMARY: {len(dirs)} extension(s), fails={total_fail} — "
+              + ("OK" if total_fail == 0 else "FAIL"))
     return 0 if total_fail == 0 else 1
 
 

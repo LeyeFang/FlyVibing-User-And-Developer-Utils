@@ -50,6 +50,7 @@ def render_llms_txt() -> str:
         "",
         "## Skills",
         "- [engine-editor](skills/engine-editor/SKILL.md) — 实时编辑器 CLI/MCP",
+        "- [extension-dev](skills/extension-dev/SKILL.md) — 引擎扩展开发闭环（脚手架/审查/热重载）",
         "- [node-graph](skills/node-graph/SKILL.md) — 离线节点图 spec→scene",
         "",
         "## Docs",

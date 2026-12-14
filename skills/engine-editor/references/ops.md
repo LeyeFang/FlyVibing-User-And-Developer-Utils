@@ -687,6 +687,12 @@ id=device path=C:/envs/eeg/Scripts/python.exe   # 覆盖`
 
 - 示例: `engine-editor-cli call extension.reload id=sigproc`
 
+### `extension.rescan`
+
+重新扫描扩展目录，热发现新建或更新的扩展（无需重启编辑器；不影响已装载扩展）
+
+- 示例: `engine-editor-cli call extension.rescan`
+
 ## 设置
 
 ### `settings.get`

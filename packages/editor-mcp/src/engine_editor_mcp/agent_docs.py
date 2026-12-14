@@ -41,6 +41,7 @@ def render_agents_block(
         lines.append("## 本工作区已安装")
         for rel in skill_dirs:
             lines.append(f"- 实时编辑器 skill: `{rel}/engine-editor/SKILL.md`")
+            lines.append(f"- 扩展开发 skill: `{rel}/extension-dev/SKILL.md`")
         lines.append("- 离线节点图 skill 随 `flyvibing-node-editor` 包分发"
                      "（`flyvibing-node-editor rules`）。")
         lines.append("")

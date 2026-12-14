@@ -33,6 +33,7 @@ engine-editor-cli setup --workspace <dir> --target auto
 
 ## 本工作区已安装
 - 实时编辑器 skill: `skills/engine-editor/SKILL.md`
+- 扩展开发 skill: `skills/extension-dev/SKILL.md`
 - 离线节点图 skill 随 `flyvibing-node-editor` 包分发（`flyvibing-node-editor rules`）。
 
 <!-- flyvibing:end -->

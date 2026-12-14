@@ -57,6 +57,7 @@ from .launcher import LaunchError, discover_engines, launch_engine
 _PROBE_BLANK_RETRIES = 3
 
 _SKILL_DIR_NAME = "engine-editor"
+_SKILL_DIR_NAMES = ("engine-editor", "extension-dev")
 _SKILL_TARGETS = {
     "github": ".github/skills",
     "claude": ".claude/skills",
@@ -521,8 +522,18 @@ _AGENTS_END = agent_docs.AGENTS_END
 _AGENTS_HEADER = "# Agent Notes"
 
 
-def _skill_source() -> Path:
-    return Path(__file__).resolve().parent / "skills" / _SKILL_DIR_NAME
+def _skills_root() -> Path:
+    return Path(__file__).resolve().parent / "skills"
+
+
+def _skill_source(name: str = _SKILL_DIR_NAME) -> Path:
+    return _skills_root() / name
+
+
+def _bundled_skill_names() -> list[str]:
+    root = _skills_root()
+    names = [name for name in _SKILL_DIR_NAMES if (root / name).is_dir()]
+    return names or [_SKILL_DIR_NAME]
 
 
 def _targets_candidates() -> list[Path]:
@@ -720,17 +731,21 @@ def cmd_setup(ns) -> int:
         return _fail(f"setup: {e}", 2)
 
     plan = _setup_plan(target_names, targets, _legacy_skill_dirs(ns))
-    skill_src = _skill_source()
-    if not ns.uninstall and plan["skill_dirs"] and not skill_src.is_dir():
-        return _fail(f"skill payload missing in package: {skill_src}", 1)
+    skill_names = _bundled_skill_names()
+    if not ns.uninstall and plan["skill_dirs"]:
+        missing = [str(_skill_source(name)) for name in skill_names
+                   if not _skill_source(name).is_dir()]
+        if missing:
+            return _fail(f"skill payload missing in package: {', '.join(missing)}", 1)
 
     python_cmd = ns.python or sys.executable
     actions: list[dict] = []
     for name in plan["targets"]:
         spec = targets[name]
         for rel in spec.get("skills") or []:
-            actions.append({"action": "skill", "target": name,
-                            "path": str(ws / rel / _SKILL_DIR_NAME)})
+            for skill_name in skill_names:
+                actions.append({"action": "skill", "target": name, "skill": skill_name,
+                                "path": str(ws / rel / skill_name)})
         if spec.get("mcp"):
             m = spec["mcp"]
             entry = _mcp_entry(python_cmd, ns.profile, ns.mcp_port, ns.engine_root,
@@ -740,9 +755,11 @@ def cmd_setup(ns) -> int:
                             "root_key": m.get("root_key", "servers"),
                             "entry": entry})
     for rel in plan["skill_dirs"]:
-        path = str(ws / rel / _SKILL_DIR_NAME)
-        if not any(a["action"] == "skill" and a["path"] == path for a in actions):
-            actions.append({"action": "skill", "target": "legacy", "path": path})
+        for skill_name in skill_names:
+            path = str(ws / rel / skill_name)
+            if not any(a["action"] == "skill" and a["path"] == path for a in actions):
+                actions.append({"action": "skill", "target": "legacy", "skill": skill_name,
+                                "path": path})
     for rel in plan["instructions"]:
         actions.append({"action": "agents", "path": str(ws / rel)})
 
@@ -817,7 +834,7 @@ def cmd_setup(ns) -> int:
                     continue
                 if dest.exists():
                     shutil.rmtree(dest)
-                shutil.copytree(skill_src, dest)
+                shutil.copytree(_skill_source(action.get("skill") or _SKILL_DIR_NAME), dest)
                 done.add(action["path"])
             elif action["action"] == "mcp":
                 spec = next(m["spec"] for m in plan["mcp_items"]

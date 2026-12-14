@@ -35,7 +35,7 @@ OnGameStart ──exec──> EntitySpawn(template=<实体名>)
 
 - **CLI 优先**：`engine-editor-cli ops --json` / `help <op>`；任意终端型 agent 可用，未使用时常驻成本为 0。
 - **MCP 可选**：lite 档 6 个元工具；full 档 45 个旧 `editor_*` 工具 + `engine_launch`。
-- **规模**：82 个核心 op（不含内部 op）；完整参考 `references/ops.md`（docgen 生成）。
+- **规模**：83 个核心 op（不含内部 op）；完整参考 `references/ops.md`（docgen 生成）。
 - **纪律**：先索引后内容；大输出落盘再局部读；多步操作合并成 `batch` / `exec`。
 <!-- flyvibing:onboarding:end -->
 
@@ -109,7 +109,7 @@ engine-editor-cli doc tools              # 开发工具索引（test_runner / th
 | `graph.export` / `graph.import` | 图落盘/回灌（**export 一定带 `path`**，见 §5） |
 | `graph.fit` | 视图适配全部节点（截图/展示前常用） |
 | `project.open` / `project.save` / `project.export` | 工程：打开 `.myproj` / 保存（带 `path`=Save As）/ 导出（`target_parent` 必填; `include_player` 默认 true=自包含成品） |
-| `extension.list` / `extension.enable` / `extension.disable` | 扩展体系：发现（含 `ext.<id>.*` 扩展 op 清单）/ 启停；扩展 op 直接调（`ext.*` 透传, 如 `ext.sigproc.info`） |
+| `extension.list` / `extension.enable` / `extension.disable` / `extension.reload` / `extension.rescan` | 扩展体系：发现（含 `ext.<id>.*` 扩展 op 清单）/ 启停 / 单扩展热重载 / 热扫描新扩展；扩展 op 直接调（`ext.*` 透传, 如 `ext.sigproc.info`） |
 | `settings.get` / `settings.set` | 编辑器设置（UI: Edit ▸ Preferences… = Settings 面板）：`{"key":"ui.font_scale","value":1.25}`；`key` 省略 = 全量；**下一渲染帧生效** |
 | `camera.get` / `camera.set` | 场景摄像机读写 |
 | `resource.list` / `resource.find` / `resource.material.get` | 资源与材质查询 |

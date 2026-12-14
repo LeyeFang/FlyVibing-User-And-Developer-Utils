@@ -54,6 +54,8 @@ def test_engine_manifest() -> None:
           {c["name"] for c in m.get("commands") or []})
     check("ops include extension.reload",
           "extension.reload" in {o["name"] for o in m.get("ops") or []})
+    check("ops include extension.rescan",
+          "extension.rescan" in {o["name"] for o in m.get("ops") or []})
     validate = next(o for o in m["ops"] if o["name"] == "graph.validate.start")
     params = {p["name"] for p in validate["params"]}
     check("validate.start exposes dt/realtime", {"dt", "realtime", "allow_long"} <= params,
@@ -121,6 +123,8 @@ def test_platform_targets() -> None:
         entry = mcp["servers"]["engine-editor-live"]
         check("vscode servers key", code == 0 and mcp.get("servers") and entry.get("type") == "stdio")
         check("vscode skill copied", (tmp / ".github/skills/engine-editor/SKILL.md").is_file())
+        check("vscode extension-dev skill copied",
+              (tmp / ".github/skills/extension-dev/SKILL.md").is_file())
 
         code, _ = _run(["setup", "--workspace", str(tmp), "--target", "claude"])
         mcp = json.loads(_read(tmp / ".mcp.json"))
@@ -128,6 +132,8 @@ def test_platform_targets() -> None:
         check("claude mcpServers key", code == 0 and mcp.get("mcpServers") is not None)
         check("claude no type field", "type" not in entry)
         check("claude skill copied", (tmp / ".claude/skills/engine-editor/SKILL.md").is_file())
+        check("claude extension-dev skill copied",
+              (tmp / ".claude/skills/extension-dev/SKILL.md").is_file())
 
         code, _ = _run(["setup", "--workspace", str(tmp), "--target", "cursor"])
         mcp = json.loads(_read(tmp / ".cursor" / "mcp.json"))
@@ -178,6 +184,7 @@ def test_generated_agent_docs() -> None:
 
     for skill, package in (
         ("engine-editor", _REPO / "packages" / "editor-mcp" / "src" / "engine_editor_mcp" / "skills"),
+        ("extension-dev", _REPO / "packages" / "editor-mcp" / "src" / "engine_editor_mcp" / "skills"),
         ("node-graph", _REPO / "packages" / "node-editor" / "src" / "flyvibing_node_editor" / "skills"),
     ):
         src_file = _REPO / "skills" / skill / "SKILL.md"
@@ -198,9 +205,12 @@ def test_generated_agent_docs() -> None:
     check("root AGENTS marker block", agents.count("flyvibing:begin") == 1
           and agents.count("flyvibing:end") == 1)
 
+    from engine_editor_mcp import ops as op_registry
+
     engine_skill = _read(_REPO / "skills" / "engine-editor" / "SKILL.md")
     check("engine skill counts generated",
-          "80 个核心 op" in engine_skill and "45 个旧 `editor_*` 工具" in engine_skill)
+          f"{len(op_registry.op_names())} 个核心 op" in engine_skill
+          and "45 个旧 `editor_*` 工具" in engine_skill)
     node_skill = _read(_REPO / "skills" / "node-graph" / "SKILL.md")
     check("node skill counts generated", "19 个 CLI 命令" in node_skill)
 

@@ -23,6 +23,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SYNC_TARGETS = (
     (os.path.join("skills", "engine-editor"),
      os.path.join("packages", "editor-mcp", "src", "engine_editor_mcp", "skills", "engine-editor")),
+    (os.path.join("skills", "extension-dev"),
+     os.path.join("packages", "editor-mcp", "src", "engine_editor_mcp", "skills", "extension-dev")),
     (os.path.join("skills", "node-graph"),
      os.path.join("packages", "node-editor", "src", "flyvibing_node_editor", "skills", "node-graph")),
 )
