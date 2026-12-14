@@ -3,8 +3,8 @@
 **Language:** English | [简体中文](docs/README.zh-CN.md)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Release: 0.8.0](https://img.shields.io/badge/release-0.8.0-2ea44f.svg)](CHANGELOG.md)
-[![FlyVibingEngine: 1.1.0](https://img.shields.io/badge/FlyVibingEngine-1.1.0-6f42c1.svg)](https://github.com/LeyeFang/FlyVibing-Engine)
+[![Release: 0.9.0](https://img.shields.io/badge/release-0.9.0-2ea44f.svg)](CHANGELOG.md)
+[![FlyVibingEngine: 1.2.0](https://img.shields.io/badge/FlyVibingEngine-1.2.0-6f42c1.svg)](https://github.com/LeyeFang/FlyVibing-Engine)
 
 FlyVibing Utils is the companion **external Agent & developer toolchain** for [FlyVibingEngine](https://github.com/LeyeFang/FlyVibing-Engine).
 
@@ -32,7 +32,7 @@ flowchart LR
 ## Simple getting started
 
 1. Install **FlyVibingEngine** (`FlyVibingEngine-Setup-*.exe` or from source).
-2. Download `FlyVibing-Tools-0.8.0.zip` and run `install.cmd` on Windows (`sh install.sh` on macOS/Linux), or install editable packages from source (`pip install -e packages/...`).
+2. Download `FlyVibing-Tools-0.9.0.zip` and run `install.cmd` on Windows (`sh install.sh` on macOS/Linux), or install editable packages from source (`pip install -e packages/...`).
 3. Follow [`docs/TUTORIAL.md`](docs/TUTORIAL.md) to try a paradigm and connect an AI assistant.
 
 ## Where to find technical details

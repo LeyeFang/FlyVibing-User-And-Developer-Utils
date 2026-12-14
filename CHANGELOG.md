@@ -3,6 +3,25 @@
 All notable toolchain changes are recorded here. Package versions may move
 independently; the toolchain release version is stored in `VERSION`.
 
+## 0.9.0 — 2026-12-15
+
+> **Pinned by FlyVibingEngine 1.2.0** (`Utils/Dev/Installer/toolchain.lock.json`).
+> Package versions: `engine-editor-mcp 0.9.0`, `flyvibing-extension-kit 0.2.0`, `flyvibing-node-editor 0.2.0`.
+> Core op count: **85** (synced with `LiveCommandServer` & `ui_protocol.md §10`).
+
+- **Agent self-building extension P0 loop (`extension-kit 0.2.0` + `extension-dev` skill)**:
+  - Added `flyvibing-scaffold` (`scaffold.py`) to generate compliant extension skeletons (`ops` / `nodes` / `ui`) with `AGENT.md`, `TODO.md`, and `headless_imgui()` unit tests.
+  - Added `flyvibing-review --json` structured diagnostics (exit codes 0/1/2) plus M8 (`python.runtime`), M9 (`device_aliases`), M10 (`reload`), and C13 (bare `Thread`) checks; skips `.venv*` directories.
+  - Added `skills/extension-dev/SKILL.md`, registered `extension.rescan` op, and wired `extension-dev` into `engine-editor-cli setup` and generated agent docs.
+- **CLI-first Agent ergonomics (`editor-mcp 0.9.0`)**:
+  - Machine-readable `engine-editor-cli ops --json` manifest, data-driven `setup --workspace`, auto-generated MCP tools, and `llms.txt` / `AGENTS.md` docgen pipeline.
+  - Added ops `perf.profile`, `perf.phases`, `sim.play lockstep`, `path.roots`, `extension.docs`, `extension.reload`, `extension.rescan`, plus `engine-editor-cli reload --watch`.
+  - Synced `docs_content/extdev/*` (`paths_and_macros`, `extension_dependencies`, `example_development` cascading menus, O9 decoupling).
+- **Offline node-graph CLI (`node-editor 0.2.0`)**:
+  - Added offline `query`, `patch`, and `simulate` CLI commands and `schema` manifest.
+- **Benchy ACP evaluation suite (`benchy/`)**:
+  - Added `L0`–`L3` ACP benchmark tasks, harness, and comparison reports.
+
 ## 0.8.0 — 2026-11-11
 
 > **Released** 2026-11-11 as `dist/releases/v0.8.0/any/FlyVibing-Tools-0.8.0.zip`

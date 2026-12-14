@@ -3,8 +3,8 @@
 **语言：** [English](../README.md) | 简体中文
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../LICENSE)
-[![Release: 0.8.0](https://img.shields.io/badge/release-0.8.0-2ea44f.svg)](../CHANGELOG.md)
-[![FlyVibingEngine: 1.1.0](https://img.shields.io/badge/FlyVibingEngine-1.1.0-6f42c1.svg)](https://github.com/LeyeFang/FlyVibing-Engine)
+[![Release: 0.9.0](https://img.shields.io/badge/release-0.9.0-2ea44f.svg)](../CHANGELOG.md)
+[![FlyVibingEngine: 1.2.0](https://img.shields.io/badge/FlyVibingEngine-1.2.0-6f42c1.svg)](https://github.com/LeyeFang/FlyVibing-Engine)
 
 FlyVibing Utils 是 [FlyVibingEngine](https://github.com/LeyeFang/FlyVibing-Engine) 的配套**外置 Agent 与开发者工具链**。
 
@@ -32,7 +32,7 @@ flowchart LR
 ## 快速开始
 
 1. 先安装 **FlyVibingEngine**（运行 `FlyVibingEngine-Setup-*.exe` 或从源码启动）。
-2. 解压 `FlyVibing-Tools-0.8.0.zip` 并运行 `install.cmd`（macOS/Linux 执行 `sh install.sh`），或在源码目录执行 `pip install -e packages/...`。
+2. 解压 `FlyVibing-Tools-0.9.0.zip` 并运行 `install.cmd`（macOS/Linux 执行 `sh install.sh`），或在源码目录执行 `pip install -e packages/...`。
 3. 跟着 [`docs/TUTORIAL.md`](TUTORIAL.md) 上手试跑示例并接入 AI 助手。
 
 ## 技术细节去哪查
